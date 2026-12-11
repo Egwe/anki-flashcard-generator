@@ -504,3 +504,14 @@ Kompatible Fehlerbehebungen aus dem Betrieb von Anki Studio; die öffentliche Sc
 | GPU-Architektur wird geprüft (R-160) | `docling_pdf.available_accelerator()` meldet eine CUDA-GPU nur, wenn der PyTorch-Build Kernel für sie enthält; neu ist `cuda_architecture_problem(torch)`. Für die K1200 ist der Build `cu126` nötig. |
 
 Prüfstand: 176 Tests grün, `ruff check` und `ruff format --check` ohne Befund.
+
+## 14. Änderungen in 0.2.2 (11.12.2026)
+
+Kompatible Ergänzungen; bestehende Aufrufe verhalten sich bis auf den neuen eingebauten Prompt gleich. Tag `v0.2.2`.
+
+| Änderung | Wirkung für Anki Studio |
+|---|---|
+| Formeln als Anki-LaTeX (R-178) | `ai.SYSTEM_PROMPT` verlangt `\( … \)` und `\[ … \]`. `Card` repariert innerhalb dieser Begrenzer LaTeX-Befehle, die ein einfacher JSON-Backslash zu Steuerzeichen gemacht hat; das gilt auch für im Browser bearbeitete Karten. Anki rendert die Formeln mit MathJax; die Prüfseite von Anki Studio zeigt den LaTeX-Quelltext. |
+| `generation.system_prompt` (R-179) | Neues YAML-Feld, höchstens 20.000 Zeichen, leer = eingebauter Prompt. Wird über `resolve_generate_settings` zu `GenerateSettings.system_prompt` und von `produce_cards` an beide Wege durchgereicht. `ai.base_system_prompt(custom)` liefert den wirksamen Grundprompt; `ai.SYSTEM_PROMPT` eignet sich als Vorlage in der Oberfläche. |
+
+Prüfstand: 189 Tests grün, `ruff check` und `ruff format --check` ohne Befund.

@@ -171,6 +171,12 @@ Die Konfiguration wird mit `--config PFAD` oder `ANKI_CONFIG=PFAD` ausgewählt. 
 
 Die Priorität ist **eingebauter Default → YAML/Profil → ausdrücklicher CLI-Wert**. `--model` überschreibt das Profilmodell; `--extend/--no-extend` überschreibt YAML in beiden Richtungen. Auch `--limit 0` und eine leere `--instructions ''` gelten als explizite CLI-Werte. `.env` ist ausschließlich für Zugangsdaten vorgesehen und überschreibt keine Modelle oder Endpunkte. Die alten Variablen `ANKI_MODEL` und `LLM_API_BASE` werden nicht ausgewertet.
 
+### Systemprompt und Formeln
+
+Der eingebaute Systemprompt verlangt Formeln als LaTeX für Ankis MathJax: inline `\( … \)`, abgesetzt `\[ … \]`, nie `$ … $`. Anki zeigt sie damit gesetzt an. Schreibt ein Modell einen LaTeX-Befehl mit einfachem statt doppeltem Backslash ins JSON (`\frac` wird dort zu einem Steuerzeichen), stellt die Kartenprüfung den Befehl innerhalb der Formelbegrenzer wieder her.
+
+`generation.system_prompt` ersetzt den eingebauten Prompt vollständig (höchstens 20.000 Zeichen, nur in der YAML, keine CLI-Option). Leer oder fehlend gilt der eingebaute Prompt. Die Regeln für Abbildungsmarker und den Unterdeck-Modus hängt das Programm weiterhin an. Ein eigener Prompt muss selbst JSON in der Form `{"cards": [...]}` verlangen. Für kleine Wünsche reicht meist `instructions`; das ergänzt den Benutzer-Prompt, statt den Systemprompt zu ersetzen. `config show` nennt nur `custom` oder `built-in`, nicht den Text.
+
 Relative `input_dir`- und `output_dir`-Pfade werden relativ zur YAML-Datei aufgelöst. Ein reiner Eingabedateiname wird unter `input_dir` gesucht; ausdrückliche relative CLI-Pfade bleiben relativ zum aktuellen Arbeitsverzeichnis. Ohne `--output` wird `<eingabedateiname>.apkg` unter `output_dir` angelegt. `generation.deck` kann auch für `export` den Decknamen vorgeben.
 
 Beispiel mit Konfiguration:

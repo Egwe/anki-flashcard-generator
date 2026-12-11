@@ -292,7 +292,7 @@
   <a class="skip-link" href="#inhalt">Zum Inhalt springen</a>
   <header class="hero">
     <div class="hero-inner">
-      <p class="eyebrow">Entwicklerhandbuch · Version 0.2.1 · Stand 21. November 2026</p>
+      <p class="eyebrow">Entwicklerhandbuch · Version 0.2.2 · Stand 11. Dezember 2026</p>
       <h1>Anki Flashcard Generator</h1>
       <p class="hero-intro">Wie das Projekt intern funktioniert: Schichten, Module, Funktionen und Datenflüsse. Vom Kommandozeilenaufruf bis zur fertigen <code>.apkg</code>-Datei – mit Diagrammen, Einzelheiten und Erweiterungsrezepten.</p>
       <div class="hero-actions">
@@ -827,7 +827,7 @@
             <tr><td><code>structured_pdf</code></td><td><code>ai</code> (<code>FIGURE_MARKER</code>), <code>documents</code> (<code>SourceDocument</code>), <code>errors</code>, <code>pictures</code></td><td><code>docling_pdf</code>, <code>settings</code>, <code>pipeline</code>, <code>cli</code></td></tr>
             <tr><td><code>pictures</code></td><td><code>ai</code> (<code>AISettings</code>, <code>connection_options</code>), <code>errors</code></td><td><code>structured_pdf</code>, <code>docling_pdf</code></td></tr>
             <tr><td><code>model_storage</code></td><td><code>errors</code></td><td><code>docling_pdf</code>, <code>pipeline</code></td></tr>
-            <tr><td><code>native_pdf</code></td><td><code>ai</code> (<code>SYSTEM_PROMPT</code>, <code>AISettings</code>), <code>errors</code>, <code>models</code>, <code>subdecks</code></td><td><code>pipeline</code></td></tr>
+            <tr><td><code>native_pdf</code></td><td><code>ai</code> (<code>base_system_prompt</code>, <code>AISettings</code>), <code>errors</code>, <code>models</code>, <code>subdecks</code></td><td><code>pipeline</code></td></tr>
             <tr><td><code>ai</code></td><td><code>documents</code> (<code>SourceDocument</code>, <code>chunk_text</code>), <code>errors</code>, <code>models</code>, <code>subdecks</code></td><td><code>pipeline</code>, <code>settings</code>, <code>native_pdf</code>, <code>pictures</code>, <code>structured_pdf</code>, <code>docling_pdf</code></td></tr>
             <tr><td><code>subdecks</code></td><td><code>models</code></td><td><code>ai</code>, <code>native_pdf</code>, <code>apkg</code>, <code>pipeline</code></td></tr>
             <tr><td><code>apkg</code></td><td><code>errors</code>, <code>models</code> (<code>Card</code>), <code>subdecks</code> (<code>SubdeckContext</code>)</td><td><code>pipeline</code>, <code>cli</code>, Anki Studio</td></tr>
@@ -867,7 +867,7 @@
         <dl class="facts">
           <dt>Importiert</dt><dd><code>errors</code> · Pydantic, <code>json</code>, <code>tempfile</code>, <code>os</code></dd>
           <dt>Verwendet von</dt><dd><code>ai</code>, <code>native_pdf</code>, <code>subdecks</code>, <code>apkg</code>, <code>cli</code></dd>
-          <dt>Tests</dt><dd><code>tests/test_models.py</code> (8 Tests)</dd>
+          <dt>Tests</dt><dd><code>tests/test_models.py</code> (15 Tests)</dd>
         </dl>
         <details open>
           <summary>Öffentliche Schnittstelle</summary>
@@ -876,6 +876,7 @@
               <div class="option-heading"><span class="option-name"><code>class Card(BaseModel)</code></span><span class="option-meta">Pydantic-Modell</span></div>
               <p>Eine Klartext-Karte: <code>front</code> (1–2.000 Zeichen), <code>back</code> (1–20.000 Zeichen), <code>tags</code> (höchstens 20), optional <code>subdeck</code> (eine Ebene, höchstens 100 Zeichen; <code>None</code> = Zieldeck selbst). <code>str_strip_whitespace=True</code> entfernt Leerraum am Rand aller Strings.</p>
               <p><code>validate_tags()</code> trimmt Tags, entfernt leere und doppelte Einträge (Reihenfolge bleibt) und lehnt Tags mit Leerzeichen ab – Anki trennt Tags an Leerzeichen.</p>
+              <p><code>repair_latex()</code> (seit 0.2.2, R-178) sucht in <code>front</code> und <code>back</code> Formelsegmente <code>\( … \)</code> und <code>\[ … \]</code> (<code>MATH_SEGMENT</code>). Darin werden Steuerzeichen, die ein einfacher JSON-Backslash erzeugt hat, wieder zu LaTeX-Befehlen: Seitenvorschub, Rückschritt, Tab und Wagenrücklauf vor einem Buchstaben sowie ein Zeilenumbruch vor einem bekannten Befehl (<code>neq</code>, <code>nabla</code>, <code>nu</code>, <code>not</code>, <code>leftarrow</code> …; <code>MANGLED_COMMAND</code>). Ein Zeilenumbruch vor einer gewöhnlichen Variablen und Text außerhalb der Begrenzer bleiben unverändert.</p>
             </div>
             <div class="option">
               <div class="option-heading"><span class="option-name"><code>class CardBatch(BaseModel)</code></span><span class="option-meta">Pydantic-Modell</span></div>
@@ -967,22 +968,26 @@
         <p>Providerunabhängige Kartengenerierung aus Text. Baut je Abschnitt einen Prompt, ruft LiteLLM mit strukturierter Ausgabe auf, validiert die Antwort und führt alle Abschnitte zu einer deduplizierten, begrenzten Liste zusammen.</p>
         <dl class="facts">
           <dt>Importiert</dt><dd><code>documents</code>, <code>errors</code>, <code>models</code>, <code>subdecks</code> · LiteLLM (verzögert)</dd>
-          <dt>Verwendet von</dt><dd><code>cli</code> (<code>generate_cards</code>), <code>settings</code> (<code>AISettings</code>), <code>native_pdf</code> (<code>SYSTEM_PROMPT</code>, <code>AISettings</code>), <code>pictures</code> (<code>connection_options</code>), <code>structured_pdf</code> (<code>FIGURE_MARKER</code>)</dd>
-          <dt>Tests</dt><dd><code>tests/test_ai.py</code> (5 Tests, <code>_completion</code> simuliert)</dd>
+          <dt>Verwendet von</dt><dd><code>cli</code> (<code>generate_cards</code>), <code>settings</code> (<code>AISettings</code>), <code>native_pdf</code> (<code>base_system_prompt</code>, <code>AISettings</code>), <code>pictures</code> (<code>connection_options</code>), <code>structured_pdf</code> (<code>FIGURE_MARKER</code>)</dd>
+          <dt>Tests</dt><dd><code>tests/test_ai.py</code> (8 Tests, <code>_completion</code> simuliert)</dd>
         </dl>
         <details open>
           <summary>Öffentliche Schnittstelle</summary>
           <div class="details-body">
             <div class="option">
               <div class="option-heading"><span class="option-name"><code>SYSTEM_PROMPT</code></span><span class="option-meta">Konstante</span></div>
-              <p>Gemeinsamer Systemprompt für lokalen und nativen Weg: nur gültiges JSON in der Form <code>{"cards": [...]}</code>, eine eigenständige Tatsache pro Karte, nichts erfinden, Klartext, Tags ohne Leerzeichen, keine Metafragen über das Dokument, lieber weniger als schwache Karten.</p>
+              <p>Gemeinsamer Systemprompt für lokalen und nativen Weg: nur gültiges JSON in der Form <code>{"cards": [...]}</code>, eine eigenständige Tatsache pro Karte, nichts erfinden, Klartext, Tags ohne Leerzeichen, keine Metafragen über das Dokument, lieber weniger als schwache Karten. Seit 0.2.2 (R-178) verlangt er jeden mathematischen Ausdruck als LaTeX für Ankis MathJax – inline <code>\( … \)</code>, abgesetzt <code>\[ … \]</code>, nie <code>$</code> – mit verdoppelten Backslashes im JSON. Raw-String, damit die Backslashes im Prompt wörtlich stehen.</p>
+            </div>
+            <div class="option">
+              <div class="option-heading"><span class="option-name"><code>base_system_prompt(custom) → str</code></span><span class="option-meta">seit 0.2.2</span></div>
+              <p>Wirksamer Grundprompt (R-179): <code>SYSTEM_PROMPT</code>, wenn <code>custom</code> leer oder nur Leerraum ist, sonst <code>custom</code> mit genau einem Zeilenumbruch am Ende. Lokaler und nativer Weg hängen daran Abbildungs- und Unterdeck-Regeln.</p>
             </div>
             <div class="option">
               <div class="option-heading"><span class="option-name"><code>AISettings(model, api_key=None, api_base=None, timeout=180, options={})</code></span><span class="option-meta">frozen dataclass</span></div>
               <p>Alles, was eine Provider-Anfrage braucht – unabhängig von CLI oder Web. <code>options</code> sind die validierten Zusatzparameter des YAML-Profils.</p>
             </div>
             <div class="option">
-              <div class="option-heading"><span class="option-name"><code>generate_cards(document, settings, *, limit=50, language="Deutsch", instructions="", chunk_size=24_000, progress=None, subdecks=None) → list[Card]</code></span><span class="option-meta">Netzwerk</span></div>
+              <div class="option-heading"><span class="option-name"><code>generate_cards(document, settings, *, limit=50, language="Deutsch", instructions="", chunk_size=24_000, progress=None, subdecks=None, system_prompt="") → list[Card]</code></span><span class="option-meta">Netzwerk</span></div>
               <p>Guard Clauses: <code>limit &lt; 0</code> → <code>ValueError</code>; leeres Modell → <code>FlashcardError</code> („No AI model configured“). Danach je Abschnitt: Kontingent berechnen (<code>_allocation</code>) → <code>_build_prompt</code> → <code>_request_batch</code> → <code>SubdeckAssigner.assign()</code> → <code>deduplicate_cards(cards, limit)</code> → <code>progress(i, n, anzahl)</code> → bei erreichtem Limit abbrechen.</p>
               <p><code>subdecks</code> ist ein optionaler <code>SubdeckContext</code>. Ist er gesetzt, läuft der Unterdeck-Modus; ohne ihn verwirft <code>assign()</code> etwaige Unterdecks des Modells. → <a href="#unterdecks">KI-Unterdecks</a></p>
             </div>
@@ -991,7 +996,7 @@
         <details>
           <summary>Interne Bausteine</summary>
           <div class="details-body">
-            <div class="option"><div class="option-heading"><span class="option-name"><code>system_prompt_for(text)</code> · <code>FIGURE_RULES</code></span></div><p>Enthält der Dokumenttext Marker der strukturierten Aufbereitung (<code>[Abbildung S. </code>, <code>[Formel S. </code>, <code>[nicht lesbar: </code>), wird <code>FIGURE_RULES</code> angehängt: Abbildungsbeschreibungen sind maschinell, nichts darüber hinaus erfinden, keine Fragen zu Lücken-Markern. Datengetrieben – gilt auch beim erneuten Verarbeiten einer gespeicherten <code>.md</code>.</p></div>
+            <div class="option"><div class="option-heading"><span class="option-name"><code>system_prompt_for(text, base="")</code> · <code>FIGURE_RULES</code></span></div><p>Startet mit <code>base_system_prompt(base)</code>. Enthält der Dokumenttext Marker der strukturierten Aufbereitung (<code>[Abbildung S. </code>, <code>[Formel S. </code>, <code>[nicht lesbar: </code>), wird <code>FIGURE_RULES</code> angehängt: Abbildungsbeschreibungen sind maschinell, nichts darüber hinaus erfinden, keine Fragen zu Lücken-Markern. Datengetrieben – gilt auch beim erneuten Verarbeiten einer gespeicherten <code>.md</code>.</p></div>
             <div class="option"><div class="option-heading"><span class="option-name"><code>_request_batch(prompt, settings, chunk_number, assigner, base_prompt=SYSTEM_PROMPT) → CardBatch</code></span></div><p>Ruft <code>_completion()</code> mit <code>messages=[system, user]</code> (System: <code>assigner.system_prompt(base_prompt)</code>), <code>response_format=assigner.response_model</code>, <code>timeout</code>, <code>num_retries=2</code>, <code>drop_params=True</code>, den Profil-<code>options</code> und <code>connection_options()</code>. Die Antwort wird mit <code>assigner.response_model.model_validate_json</code> geprüft. <code>ValidationError</code>/<code>ValueError</code>/<code>TypeError</code> → „invalid card data for document chunk N“, jede andere Ausnahme → „request failed for document chunk N“ (bewusste Bibliotheksgrenze).</p></div>
             <div class="option"><div class="option-heading"><span class="option-name"><code>_allocation(limit, produced, remaining)</code></span></div><p>Verteilt das restliche Kartenbudget gleichmäßig auf die offenen Abschnitte; <code>None</code> im Unlimited-Modus.</p></div>
             <div class="option"><div class="option-heading"><span class="option-name"><code>_build_prompt(text, *, allocation, language, instructions, subdeck_section="")</code></span></div><p>„Create at most N cards“ oder – im Unlimited-Modus – „as many useful cards as the source supports“, Sprache, optionale Zusatzanweisungen und der Quelltext in <code>&lt;source_document&gt;…&lt;/source_document&gt;</code>. Im Unterdeck-Modus steht der Kontextabschnitt (<code>&lt;parent_deck&gt;</code>, <code>&lt;known_subdecks&gt;</code>) vor dem Quelltext. Die Begrenzer kennzeichnen den Text als Daten, nicht als Anweisung.</p></div>
@@ -1009,14 +1014,14 @@
         <dl class="facts">
           <dt>Importiert</dt><dd><code>ai</code>, <code>errors</code>, <code>models</code>, <code>subdecks</code> · <code>openai</code> (verzögert)</dd>
           <dt>Verwendet von</dt><dd><code>cli</code> (<code>generate_native_cards</code>)</dd>
-          <dt>Tests</dt><dd><code>tests/test_native_pdf.py</code> (17 Tests, Fake-Clients und lokaler HTTP-Server)</dd>
+          <dt>Tests</dt><dd><code>tests/test_native_pdf.py</code> (18 Tests, Fake-Clients und lokaler HTTP-Server)</dd>
         </dl>
         <details open>
           <summary>Öffentliche Schnittstelle</summary>
           <div class="details-body">
             <div class="option">
               <div class="option-heading"><span class="option-name"><code>class NativePDFAdapter(Protocol)</code></span><span class="option-meta">Erweiterungspunkt</span></div>
-              <p>Vertrag für jeden nativen Adapter: <code>generate(path, settings, *, limit, language, instructions, subdecks=None) → NativePDFResult</code>. <code>subdecks</code> ist ein <code>SubdeckAssigner</code>; <code>None</code> bedeutet normaler Modus. Strukturelle Typisierung – ein Adapter muss nicht erben, nur diese Methode anbieten.</p>
+              <p>Vertrag für jeden nativen Adapter: <code>generate(path, settings, *, limit, language, instructions, subdecks=None, system_prompt="") → NativePDFResult</code>. <code>subdecks</code> ist ein <code>SubdeckAssigner</code>; <code>None</code> bedeutet normaler Modus. Strukturelle Typisierung – ein Adapter muss nicht erben, nur diese Methode anbieten.</p>
             </div>
             <div class="option">
               <div class="option-heading"><span class="option-name"><code>NativePDFResult(cards, deleted)</code></span><span class="option-meta">frozen dataclass</span></div>
@@ -1027,7 +1032,7 @@
               <p>Gibt den nackten OpenAI-Modellnamen nur für geprüfte Modelle zurück: <code>gpt-4o</code>, <code>gpt-4o-mini</code>, <code>gpt-4.1</code> (Schlüssel von <code>OPENAI_MODEL_DOCUMENTATION</code>) sowie datierte Snapshots mit den Präfixen <code>gpt-4o-</code>, <code>gpt-4o-mini-</code> und <code>gpt-4.1-</code> plus exakt <code>JJJJ-MM-TT</code> (z. B. <code>gpt-4o-mini-2024-07-18</code>). Varianten wie <code>gpt-4o-mini-audio-preview-…</code> bleiben ausgeschlossen. Ein Provider-Präfix muss <code>openai/</code> sein oder fehlen. Alles andere → <code>None</code>.</p>
             </div>
             <div class="option">
-              <div class="option-heading"><span class="option-name"><code>generate_native_cards(path, settings, *, limit=50, language="Deutsch", instructions="", adapter=None, subdecks=None) → list[Card]</code></span><span class="option-meta">Netzwerk · Upload</span></div>
+              <div class="option-heading"><span class="option-name"><code>generate_native_cards(path, settings, *, limit=50, language="Deutsch", instructions="", adapter=None, subdecks=None, system_prompt="") → list[Card]</code></span><span class="option-meta">Netzwerk · Upload</span></div>
               <p>Lehnt Nicht-PDFs sofort ab, nutzt standardmäßig <code>OpenAINativePDFAdapter()</code> und dedupliziert das Ergebnis mit <code>limit</code>. Der Parameter <code>adapter</code> erlaubt Tests und künftige Adapter ohne Monkeypatching. Aus <code>subdecks</code> (optionaler <code>SubdeckContext</code>) entsteht ein <code>SubdeckAssigner</code>, der an den Adapter geht und danach die Unterdecknamen vereinheitlicht.</p>
             </div>
             <div class="option">
@@ -1043,7 +1048,7 @@
             <div class="option"><div class="option-heading"><span class="option-name"><code>_openai_client(settings)</code></span></div><p>Schlüssel aus <code>settings.api_key</code>, sonst <code>OPENAI_API_KEY</code>; fehlt beides → Fehler vor jedem Upload. <code>api_base</code> wird zu <code>base_url</code>. Test-Nahtstelle für den Fake-Client.</p></div>
             <div class="option"><div class="option-heading"><span class="option-name"><code>_validate_openai_options(client, options)</code></span></div><p>Prüft die Profil-<code>options</code> vor dem Upload. Vom Adapter selbst gesetzte Parameter (<code>OPENAI_MANAGED_OPTIONS</code>: <code>model</code>, <code>instructions</code>, <code>input</code>, <code>text_format</code>, <code>store</code>, <code>timeout</code>) sind verboten. Alle übrigen Namen müssen Parameter von <code>client.responses.parse</code> im installierten SDK sein – gelesen per <code>inspect.signature</code> in <code>_responses_parse_parameters()</code>. <code>_unsupported_options_message()</code> nennt bekannte Ersatznamen, etwa <code>max_output_tokens</code> statt <code>max_tokens</code>. Akzeptiert die Methode beliebige <code>**kwargs</code> (Test-Doubles), entfällt die Namensprüfung.</p></div>
             <div class="option"><div class="option-heading"><span class="option-name"><code>_upload_pdf(client, path, timeout)</code></span></div><p><code>client.files.create(file=…, purpose="user_data")</code> → Datei-ID. Jede Ausnahme wird zu „Native PDF upload failed“.</p></div>
-            <div class="option"><div class="option-heading"><span class="option-name"><code>_request_openai_batch(client, file_id, model, settings, *, limit, language, instructions, subdecks)</code></span></div><p><code>client.responses.parse(model, instructions=subdecks.system_prompt(SYSTEM_PROMPT), input=[input_file, input_text], text_format=subdecks.response_model, store=False, timeout, **settings.options)</code>. Der Text enthält im Unterdeck-Modus zusätzlich den Kontextabschnitt. Ist <code>output_parsed</code> kein <code>CardBatch</code> (z. B. Ablehnung durch das Modell), entsteht ein Fehler.</p></div>
+            <div class="option"><div class="option-heading"><span class="option-name"><code>_request_openai_batch(client, file_id, model, settings, *, limit, language, instructions, subdecks, system_prompt="")</code></span></div><p><code>client.responses.parse(model, instructions=subdecks.system_prompt(base_system_prompt(system_prompt)), input=[input_file, input_text], text_format=subdecks.response_model, store=False, timeout, **settings.options)</code>. Der Text enthält im Unterdeck-Modus zusätzlich den Kontextabschnitt. Ist <code>output_parsed</code> kein <code>CardBatch</code> (z. B. Ablehnung durch das Modell), entsteht ein Fehler.</p></div>
             <div class="option"><div class="option-heading"><span class="option-name"><code>_delete_uploaded_file(client, file_id) → bool</code></span></div><p>Best-Effort-Löschung. Scheitert sie, erscheint eine <code>RuntimeWarning</code> mit Datei-ID zur manuellen Bereinigung – der Lauf gilt trotzdem als erfolgreich.</p></div>
           </div>
         </details>
@@ -1180,7 +1185,7 @@
         <dl class="facts">
           <dt>Importiert</dt><dd><code>errors</code> · PyYAML, Pydantic</dd>
           <dt>Verwendet von</dt><dd><code>settings</code>, <code>docling_pdf</code> und <code>cli</code> (<code>PDFMode</code>, <code>PictureBackend</code>)</dd>
-          <dt>Tests</dt><dd><code>tests/test_config.py</code> (15 Tests inklusive Parametrisierung)</dd>
+          <dt>Tests</dt><dd><code>tests/test_config.py</code> (17 Tests inklusive Parametrisierung)</dd>
         </dl>
         <details open>
           <summary>Schema und Konstanten</summary>
@@ -1188,7 +1193,7 @@
             <div class="option"><div class="option-heading"><span class="option-name">Eingebaute Defaults</span><span class="option-meta">Modulkonstanten</span></div><p><code>CONFIG_SCHEMA_VERSION = 1</code>, <code>DEFAULT_CONFIG_PATH = config.yaml</code>, <code>DEFAULT_LIMIT = 50</code>, <code>DEFAULT_LANGUAGE = "Deutsch"</code>, <code>DEFAULT_CHUNK_SIZE = 24_000</code>, <code>DEFAULT_TIMEOUT = 180</code>, <code>DEFAULT_MODELS_DIR = models</code>, <code>DEFAULT_PICTURE_MODEL = HuggingFaceTB/SmolVLM-256M-Instruct</code>, <code>DEFAULT_OCR_LANGUAGES = ("de", "en")</code>. Diese Werte sind die unterste Prioritätsschicht.</p></div>
             <div class="option"><div class="option-heading"><span class="option-name"><code>PDFMode(StrEnum)</code> · <code>PictureBackend(StrEnum)</code></span></div><p><code>local</code>, <code>structured</code> oder <code>native</code> beziehungsweise <code>local</code>, <code>profile</code> oder <code>none</code>. Typer nutzt dieselben Enums direkt für <code>--pdf-mode</code> und <code>--picture-backend</code>.</p></div>
             <div class="option"><div class="option-heading"><span class="option-name"><code>StrictModel</code></span></div><p>Basisklasse mit <code>extra="forbid"</code> und <code>str_strip_whitespace=True</code>. Ein Tippfehler in einem YAML-Schlüssel wird so sofort mit Fehlerort gemeldet statt ignoriert.</p></div>
-            <div class="option"><div class="option-heading"><span class="option-name"><code>GenerationConfig</code></span></div><p>Defaults für die Generierung: <code>profile</code>, <code>deck</code>, <code>limit ≥ 0</code>, <code>language</code>, <code>instructions</code>, <code>chunk_size 1000..100000</code>, <code>timeout 1..3600 | None</code>, <code>json_output</code>, <code>extend</code>, <code>pdf_mode | None</code>, <code>subdecks</code> (Standard <code>false</code>). Der Profilname <code>cli</code> ist reserviert.</p></div>
+            <div class="option"><div class="option-heading"><span class="option-name"><code>GenerationConfig</code></span></div><p>Defaults für die Generierung: <code>profile</code>, <code>deck</code>, <code>limit ≥ 0</code>, <code>language</code>, <code>instructions</code>, <code>chunk_size 1000..100000</code>, <code>timeout 1..3600 | None</code>, <code>json_output</code>, <code>extend</code>, <code>pdf_mode | None</code>, <code>subdecks</code> (Standard <code>false</code>), <code>system_prompt</code> (höchstens 20.000 Zeichen, Standard leer = eingebauter Prompt, R-179). Der Profilname <code>cli</code> ist reserviert.</p></div>
             <div class="option"><div class="option-heading"><span class="option-name"><code>ModelProfile</code></span></div><p><code>model</code> muss dem Muster <code>provider/modell</code> entsprechen. <code>api_key_env</code> muss ein gültiger Variablenname sein – ein eingefügter Schlüssel fällt dadurch auf. <code>options</code> verbietet <code>api_key</code>, <code>api_base</code>, <code>model</code>, <code>messages</code>, <code>response_format</code> sowie geheim wirkende Schlüssel (<code>secret</code>, <code>password</code>, <code>credential</code>, <code>apikey</code>, <code>token</code>, <code>*_token</code>, <code>token_*</code>) – auch verschachtelt. <code>max_tokens</code> bleibt erlaubt. <code>image_input</code> (Standard <code>false</code>) bestätigt ausdrücklich, dass das Modell Bilder annimmt.</p></div>
             <div class="option"><div class="option-heading"><span class="option-name"><code>PDFConversionConfig</code> · <code>PictureConfig</code></span></div><p>Block <code>pdf_conversion</code>: <code>models_dir</code>, <code>ocr_languages</code> (mindestens ein ISO-639-1-Code, kleingeschrieben), <code>force_ocr</code>, <code>formulas</code> (Standard <code>true</code>), <code>allow_unreadable</code>, <code>allow_cpu</code> (Standard <code>false</code>), <code>formula_batch_size</code> (1–64 oder <code>null</code>), <code>source_text_dir</code> und <code>pictures</code> mit <code>backend</code>, <code>model</code> (Muster <code>owner/name</code>) und <code>profile</code>.</p></div>
             <div class="option"><div class="option-heading"><span class="option-name"><code>AppConfig</code></span></div><p>Wurzel des Schemas: <code>schema_version</code> (nur <code>1</code>), <code>default_profile</code>, <code>input_dir</code>, <code>output_dir</code>, <code>generation</code>, <code>pdf_conversion</code>, <code>models</code>. Der Modell-Validator prüft, dass referenzierte Profile existieren (auch <code>pdf_conversion.pictures.profile</code>) und dass nicht gleichzeitig <code>default_profile</code> und <code>generation.profile</code> gesetzt sind. <code>selected_profile_name()</code> liefert den einen konfigurierten Profilnamen.</p></div>
@@ -1210,13 +1215,13 @@
         <dl class="facts">
           <dt>Importiert</dt><dd><code>ai</code> (<code>AISettings</code>), <code>config</code>, <code>errors</code></dd>
           <dt>Verwendet von</dt><dd><code>cli</code></dd>
-          <dt>Tests</dt><dd><code>tests/test_settings.py</code> (9 Tests)</dd>
+          <dt>Tests</dt><dd><code>tests/test_settings.py</code> (15 Tests)</dd>
         </dl>
         <details open>
           <summary>Öffentliche Schnittstelle</summary>
           <div class="details-body">
             <div class="option"><div class="option-heading"><span class="option-name"><code>ValueSource</code> · <code>SourcedValue(value, source)</code></span></div><p>Herkunftsschicht eines Wertes: <code>built-in</code>, <code>config</code>, <code>cli</code>. Bewusst ohne „env“ – die Umgebung liefert nur Schlüssel, keine Einstellungen.</p></div>
-            <div class="option"><div class="option-heading"><span class="option-name"><code>GenerateSettings</code> · <code>ExportSettings</code></span><span class="option-meta">frozen dataclasses</span></div><p>Vollständig aufgelöste Werte für einen Lauf inklusive <code>origins</code> (Herkunft je Wert). <code>GenerateSettings.ai</code> ist das fertige <code>AISettings</code>; <code>GenerateSettings.subdecks</code> schaltet den Unterdeck-Modus; <code>GenerateSettings.conversion</code> ist ein <code>ConversionSettings</code> mit <code>ConversionOptions</code>, absolutem <code>models_dir</code>, Bildmodell-Backend, -Modell, -Profil und dessen <code>AISettings</code> sowie dem Pfad für <code>--source-text</code>.</p></div>
+            <div class="option"><div class="option-heading"><span class="option-name"><code>GenerateSettings</code> · <code>ExportSettings</code></span><span class="option-meta">frozen dataclasses</span></div><p>Vollständig aufgelöste Werte für einen Lauf inklusive <code>origins</code> (Herkunft je Wert). <code>GenerateSettings.ai</code> ist das fertige <code>AISettings</code>; <code>GenerateSettings.subdecks</code> schaltet den Unterdeck-Modus; <code>GenerateSettings.system_prompt</code> ist der eigene Systemprompt aus der YAML oder leer (Herkunft <code>config</code>/<code>built-in</code>, Diagnose nur <code>custom</code>/<code>built-in</code>); <code>GenerateSettings.conversion</code> ist ein <code>ConversionSettings</code> mit <code>ConversionOptions</code>, absolutem <code>models_dir</code>, Bildmodell-Backend, -Modell, -Profil und dessen <code>AISettings</code> sowie dem Pfad für <code>--source-text</code>.</p></div>
             <div class="option"><div class="option-heading"><span class="option-name"><code>resolve_models_dir(config, config_path)</code></span></div><p>Modellordner relativ zur YAML-Datei, ohne YAML relativ zum Arbeitsordner. Gemeinsam genutzt von <code>generate</code> und <code>models download</code>.</p></div>
             <div class="option"><div class="option-heading"><span class="option-name"><code>load_selected_config(path) → (AppConfig, Path | None)</code></span></div><p>Wählt explizite Datei → <code>ANKI_CONFIG</code> → optionale <code>./config.yaml</code> und liefert zusätzlich den absoluten Pfad als Basis für relative YAML-Pfade.</p></div>
             <div class="option"><div class="option-heading"><span class="option-name"><code>resolve_generate_settings(cli, config, config_path) → GenerateSettings</code></span></div><p><code>cli</code> ist ein einfaches Mapping, das nur explizit gesetzte Werte enthält. Damit ist die Funktion auch aus einer Web-Schicht nutzbar.</p></div>
@@ -1510,7 +1515,7 @@ Additional user instructions: Bevorzuge kurze Verständnisfragen.
 [Seite 1]
 …Text des Abschnitts…
 &lt;/source_document&gt;</code></pre>
-          <p class="small muted">Der Systemprompt (<code>SYSTEM_PROMPT</code>) legt Format und Qualitätsregeln fest. Der Benutzer-Prompt enthält nur Kontingent, Sprache, Zusatzanweisungen, im Unterdeck-Modus den Kontextabschnitt und den abgegrenzten Quelltext.</p>
+          <p class="small muted">Der Systemprompt (<code>SYSTEM_PROMPT</code> oder <code>generation.system_prompt</code>) legt Format, Formelschreibweise und Qualitätsregeln fest. Der Benutzer-Prompt enthält nur Kontingent, Sprache, Zusatzanweisungen, im Unterdeck-Modus den Kontextabschnitt und den abgegrenzten Quelltext.</p>
         </article>
         <article class="card searchable" data-module="ai">
           <h3>Der LiteLLM-Aufruf</h3>
