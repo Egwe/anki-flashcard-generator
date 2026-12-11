@@ -96,6 +96,55 @@ def test_native_model_allowlist_is_conservative() -> None:
     assert native_openai_model("anthropic/claude-sonnet-4-5") is None
 
 
+@pytest.mark.parametrize(
+    "model",
+    [
+        "openai/gpt-6.2-astra",
+        "openai/gpt-6.2-sol",
+        "openai/gpt-6.1-terra",
+        "openai/gpt-6-luna",
+        "gpt-6-luna",
+        "openai/gpt-5.6",
+        "openai/gpt-5.5-2026-04-23",
+        "openai/gpt-5.4-mini-2026-03-17",
+        "openai/gpt-4.1-mini",
+    ],
+)
+def test_current_openai_models_are_allowed(model: str) -> None:
+    """Verify current OpenAI models with image input and structured outputs are allowed.
+
+    Args:
+        model: Model identifier as written in a profile.
+
+    Returns:
+        None. The bare OpenAI model name is expected.
+    """
+    assert native_openai_model(model) == model.removeprefix("openai/")
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        "openai/gpt-5",
+        "openai/gpt-5-mini-2025-08-07",
+        "openai/gpt-4.1-nano",
+        "openai/gpt-6-luna-preview",
+        "openai/gpt-5.4-mini-latest",
+        "gemini/gemini-4-carbon",
+    ],
+)
+def test_shut_down_unknown_and_foreign_models_stay_rejected(model: str) -> None:
+    """Verify shut-down, undocumented, and non-OpenAI models never upload.
+
+    Args:
+        model: Model identifier as written in a profile.
+
+    Returns:
+        None. No native model is expected.
+    """
+    assert native_openai_model(model) is None
+
+
 def test_documented_gpt_4o_mini_snapshot_is_allowed() -> None:
     """Verify dated gpt-4o-mini snapshots match the documented base model.
 

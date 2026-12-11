@@ -292,7 +292,7 @@
   <a class="skip-link" href="#inhalt">Zum Inhalt springen</a>
   <header class="hero">
     <div class="hero-inner">
-      <p class="eyebrow">Entwicklerhandbuch · Version 0.2.2 · Stand 11. Dezember 2026</p>
+      <p class="eyebrow">Entwicklerhandbuch · Version 0.2.3 · Stand 11. Dezember 2026</p>
       <h1>Anki Flashcard Generator</h1>
       <p class="hero-intro">Wie das Projekt intern funktioniert: Schichten, Module, Funktionen und Datenflüsse. Vom Kommandozeilenaufruf bis zur fertigen <code>.apkg</code>-Datei – mit Diagrammen, Einzelheiten und Erweiterungsrezepten.</p>
       <div class="hero-actions">
@@ -1014,7 +1014,7 @@
         <dl class="facts">
           <dt>Importiert</dt><dd><code>ai</code>, <code>errors</code>, <code>models</code>, <code>subdecks</code> · <code>openai</code> (verzögert)</dd>
           <dt>Verwendet von</dt><dd><code>cli</code> (<code>generate_native_cards</code>)</dd>
-          <dt>Tests</dt><dd><code>tests/test_native_pdf.py</code> (18 Tests, Fake-Clients und lokaler HTTP-Server)</dd>
+          <dt>Tests</dt><dd><code>tests/test_native_pdf.py</code> (33 Tests, Fake-Clients und lokaler HTTP-Server)</dd>
         </dl>
         <details open>
           <summary>Öffentliche Schnittstelle</summary>
@@ -1029,7 +1029,7 @@
             </div>
             <div class="option">
               <div class="option-heading"><span class="option-name"><code>native_openai_model(model) → str | None</code></span><span class="option-meta">Allowlist</span></div>
-              <p>Gibt den nackten OpenAI-Modellnamen nur für geprüfte Modelle zurück: <code>gpt-4o</code>, <code>gpt-4o-mini</code>, <code>gpt-4.1</code> (Schlüssel von <code>OPENAI_MODEL_DOCUMENTATION</code>) sowie datierte Snapshots mit den Präfixen <code>gpt-4o-</code>, <code>gpt-4o-mini-</code> und <code>gpt-4.1-</code> plus exakt <code>JJJJ-MM-TT</code> (z. B. <code>gpt-4o-mini-2024-07-18</code>). Varianten wie <code>gpt-4o-mini-audio-preview-…</code> bleiben ausgeschlossen. Ein Provider-Präfix muss <code>openai/</code> sein oder fehlen. Alles andere → <code>None</code>.</p>
+              <p>Gibt den nackten OpenAI-Modellnamen nur für geprüfte Modelle zurück: die Schlüssel von <code>OPENAI_MODEL_DOCUMENTATION</code> (seit 0.2.3 alle aktuellen Modelle von <code>gpt-6.2-astra</code> bis <code>gpt-4o-mini</code>, deren Modellseite Bildeingabe, Structured Outputs und die Responses API nennt) sowie datierte Snapshots mit einem Präfix aus <code>NATIVE_OPENAI_SNAPSHOT_PREFIXES</code> plus exakt <code>JJJJ-MM-TT</code> (z. B. <code>gpt-5.5-2026-04-23</code>, <code>gpt-4o-mini-2024-07-18</code>). Abgeschaltete Modelle (<code>gpt-5</code>, <code>gpt-5-mini</code>, <code>gpt-5-nano</code>, <code>gpt-4.1-nano</code>) fehlen bewusst. Varianten wie <code>gpt-4o-mini-audio-preview-…</code> bleiben ausgeschlossen. Ein Provider-Präfix muss <code>openai/</code> sein oder fehlen. Alles andere → <code>None</code>.</p>
             </div>
             <div class="option">
               <div class="option-heading"><span class="option-name"><code>generate_native_cards(path, settings, *, limit=50, language="Deutsch", instructions="", adapter=None, subdecks=None, system_prompt="") → list[Card]</code></span><span class="option-meta">Netzwerk · Upload</span></div>
@@ -1847,7 +1847,7 @@ Known subdecks; reuse them when the content fits:
       <div class="grid three" style="margin-top:1rem">
         <article class="card searchable" data-module="native_pdf">
           <h3>Konservative Freigabe</h3>
-          <p>Fähigkeiten werden nicht aus Modellnamen geraten (R-121). Freigegeben ist nur, was in <code>OPENAI_MODEL_DOCUMENTATION</code> mit offizieller Quelle steht, plus datierte Snapshots, deren Präfix in <code>NATIVE_OPENAI_SNAPSHOT_PREFIXES</code> eingetragen ist. Die geprüfte Fähigkeitenmatrix mit Quellen und Prüfdatum (17.11.2026) steht in der README.</p>
+          <p>Fähigkeiten werden nicht aus Modellnamen geraten (R-121). Freigegeben ist nur, was in <code>OPENAI_MODEL_DOCUMENTATION</code> mit offizieller Quelle steht, plus datierte Snapshots, deren Präfix in <code>NATIVE_OPENAI_SNAPSHOT_PREFIXES</code> eingetragen ist. Die geprüfte Fähigkeitenmatrix mit Quellen und Prüfdatum (OpenAI-Modelle 11.12.2026) steht in der README.</p>
         </article>
         <article class="card searchable" data-module="native_pdf">
           <h3>Upload-Lebenszyklus</h3>

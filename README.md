@@ -294,17 +294,18 @@ Die integrierte Radeon-Vega-GPU dieses Laptops (`gfx90c`) hilft nicht: ROCm unte
 
 ### Geprüfte Fähigkeitenmatrix
 
-Stand der Dokumentationsprüfung: **2026-11-17**.
+Stand der Dokumentationsprüfung: **2026-12-11** (OpenAI-Modelle; übrige Quellen 2026-11-17).
 
 | Provider | Freigegebene Modelle und Snapshots | PDF-Fähigkeit | Strukturierte Ausgabe | Grenzen/Status |
 | --- | --- | --- | --- | --- |
-| OpenAI | `gpt-4o-mini`, `gpt-4o`, `gpt-4.1`; nur datierte Snapshots derselben Basismodelle, z. B. `gpt-4o-mini-2024-07-18` | Responses API `input_file` mit Datei-ID; Text und Seitenbilder | `responses.parse` mit Pydantic `CardBatch` | Datei kleiner als 50 MiB; Modellkontextfenster zusätzlich beachten; Modelle derzeit von OpenAI als Deprecated markiert |
+| OpenAI | `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6.1-sol`, `gpt-6-astra`, `gpt-6-sol`, `gpt-6-luna`, `gpt-5.6` (Alias für Sol), `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna`, `gpt-5.5`, `gpt-5.4`, `gpt-5.4-mini`, `gpt-5.4-nano`, `gpt-4.1`, `gpt-4.1-mini`, `gpt-4o`, `gpt-4o-mini`; datierte Snapshots nur für Modelle, deren Seite welche nennt, z. B. `gpt-5.5-2026-04-23` | Responses API `input_file` mit Datei-ID; Text und Seitenbilder für jedes Modell mit Bildeingabe | `responses.parse` mit Pydantic `CardBatch`; jede Modellseite nennt Structured Outputs | Datei kleiner als 50 MiB; Modellkontextfenster zusätzlich beachten. Deprecated mit Abschaltdatum: `gpt-5.4-nano` (1.4.2027), `gpt-4o`, `gpt-4o-mini`, `gpt-4.1`, `gpt-4.1-mini` (14.1.2027). Nicht freigegeben, weil abgeschaltet: `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `gpt-4.1-nano` |
 
 Keine pauschale Freigabe für andere OpenAI-Modelle oder Audio-/Realtime-Varianten: Diese benötigen eine neue Prüfung und einen eigenen Eintrag. Anthropic, Gemini, Moonshot und Ollama verwenden bis zu ihrer eigenen belegten Implementierung weiterhin `local`.
 
 Quellen:
 
-- [OpenAI File Inputs](https://developers.openai.com/api/docs/guides/file-inputs) – Datei-ID, Vision-Modelle, 50-MiB-Grenze und Tokenverbrauch
+- [OpenAI File Inputs](https://developers.openai.com/api/docs/guides/file-inputs) – Datei-ID, Text und Seitenbilder für Modelle mit Bildeingabe, 50-MiB-Grenze und Tokenverbrauch
+- [OpenAI Models](https://developers.openai.com/api/docs/models) – je Modell Bildeingabe, Structured Outputs, Endpunkte, Snapshots; [Deprecations](https://developers.openai.com/api/docs/deprecations) – Abschaltdaten
 - [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) – `responses.parse` und Pydantic-Schema
 - [OpenAI Python SDK Helpers](https://github.com/openai/openai-python/blob/main/helpers.md) – `output_parsed`
 - [OpenAI Data Controls](https://developers.openai.com/api/docs/guides/your-data) – Dateien bleiben bis zur Löschung gespeichert; Abuse-Monitoring kann separate Aufbewahrung haben

@@ -515,3 +515,13 @@ Kompatible Ergänzungen; bestehende Aufrufe verhalten sich bis auf den neuen ein
 | `generation.system_prompt` (R-179) | Neues YAML-Feld, höchstens 20.000 Zeichen, leer = eingebauter Prompt. Wird über `resolve_generate_settings` zu `GenerateSettings.system_prompt` und von `produce_cards` an beide Wege durchgereicht. `ai.base_system_prompt(custom)` liefert den wirksamen Grundprompt; `ai.SYSTEM_PROMPT` eignet sich als Vorlage in der Oberfläche. |
 
 Prüfstand: 189 Tests grün, `ruff check` und `ruff format --check` ohne Befund.
+
+## 15. Änderungen in 0.2.3 (11.12.2026)
+
+Kompatible Erweiterung; Schnittstellen unverändert. Tag `v0.2.3`.
+
+| Änderung | Wirkung für Anki Studio |
+|---|---|
+| Native PDF für aktuelle OpenAI-Modelle (R-121) | `native_pdf.native_openai_model` gibt nun auch `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6.1-sol`, `gpt-6-astra`, `gpt-6-sol`, `gpt-6-luna`, die `gpt-5.6`-Familie, `gpt-5.5`, `gpt-5.4` (auch `-mini`, `-nano`) und `gpt-4.1-mini` frei. Abgeschaltete Modelle (`gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `gpt-4.1-nano`) bleiben abgelehnt. Andere Provider haben weiterhin keinen nativen Adapter. |
+
+Prüfstand: 204 Tests grün, `ruff check` und `ruff format --check` ohne Befund.
