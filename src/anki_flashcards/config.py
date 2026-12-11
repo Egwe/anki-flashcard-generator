@@ -119,6 +119,10 @@ class ModelProfile(StrictModel):
         pdf_mode: Text-layer, structured local, or native PDF processing.
         image_input: Explicit confirmation that the model accepts images, so
             it may describe figures in the structured PDF mode.
+        native_pdf: Whether the model reads PDFs natively: None (default)
+            decides from official documentation and LiteLLM metadata, True
+            allows native mode for a provider with a native adapter although
+            the metadata does not confirm it, False forbids it (R-181).
         options: Allowed provider-specific LiteLLM keyword arguments.
     """
 
@@ -128,6 +132,7 @@ class ModelProfile(StrictModel):
     timeout: int = Field(default=DEFAULT_TIMEOUT, ge=1, le=3_600)
     pdf_mode: PDFMode = PDFMode.LOCAL
     image_input: bool = False
+    native_pdf: bool | None = None
     options: dict[str, Any] = Field(default_factory=dict)
 
     @field_validator("api_key_env")

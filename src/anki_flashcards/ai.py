@@ -45,6 +45,9 @@ class AISettings:
         api_base: Optional provider endpoint override.
         timeout: Request timeout in seconds.
         options: Additional validated provider-specific completion options.
+        native_pdf: Owner's statement from the model profile whether the model
+            reads PDFs natively: None decides from documentation and LiteLLM
+            metadata, True allows, False forbids native PDF mode (R-181).
     """
 
     model: str
@@ -52,6 +55,7 @@ class AISettings:
     api_base: str | None = None
     timeout: int = 180
     options: dict[str, Any] = field(default_factory=dict)
+    native_pdf: bool | None = None
 
 
 def generate_cards(
@@ -174,7 +178,7 @@ def _request_batch(
     assigner: SubdeckAssigner,
     base_prompt: str = SYSTEM_PROMPT,
 ) -> CardBatch:
-    """Request and validate one card batch at the external provider boundary.
+    """Request and validate one card batch for a chunk of source text.
 
     Args:
         prompt: Complete user prompt containing one source chunk.
@@ -190,12 +194,43 @@ def _request_batch(
         FlashcardError: If the request fails or the response is not a valid
             card batch.
     """
+    return request_card_batch(
+        prompt, settings, assigner, base_prompt=base_prompt, source=f"document chunk {chunk_number}"
+    )
+
+
+def request_card_batch(
+    content: str | list[dict[str, Any]],
+    settings: AISettings,
+    assigner: SubdeckAssigner,
+    *,
+    base_prompt: str = SYSTEM_PROMPT,
+    source: str,
+) -> CardBatch:
+    """Request one structured card batch through LiteLLM (text and native PDF).
+
+    Args:
+        content: User message content: prompt text, or LiteLLM content parts
+            such as a text part and a ``file`` part with a base64 PDF.
+        settings: Provider connection settings and profile options.
+        assigner: Subdeck strategy supplying system prompt and response schema.
+        base_prompt: Card system prompt before subdeck rules are added.
+        source: What the request covers, used in error messages, e.g.
+            ``document chunk 2`` or ``native PDF vl.pdf``.
+
+    Returns:
+        A validated card batch from the provider response.
+
+    Raises:
+        FlashcardError: If the request fails or the response is not a valid
+            card batch.
+    """
     try:
         response = _completion(
             model=settings.model,
             messages=[
                 {"role": "system", "content": assigner.system_prompt(base_prompt)},
-                {"role": "user", "content": prompt},
+                {"role": "user", "content": content},
             ],
             response_format=assigner.response_model,
             timeout=settings.timeout,
@@ -206,13 +241,9 @@ def _request_batch(
         )
         return assigner.response_model.model_validate_json(_response_content(response))
     except (ValidationError, ValueError, TypeError) as error:
-        raise FlashcardError(
-            f"AI returned invalid card data for document chunk {chunk_number}: {error}"
-        ) from error
+        raise FlashcardError(f"AI returned invalid card data for {source}: {error}") from error
     except Exception as error:
-        raise FlashcardError(
-            f"AI request failed for document chunk {chunk_number}: {error}"
-        ) from error
+        raise FlashcardError(f"AI request failed for {source}: {error}") from error
 
 
 def _build_prompt(
