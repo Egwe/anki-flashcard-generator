@@ -297,7 +297,7 @@
   <a class="skip-link" href="#inhalt">Zum Inhalt springen</a>
   <header class="hero">
     <div class="hero-inner">
-      <p class="eyebrow">Benutzerhandbuch · Version 0.2.3 · Stand 11. Dezember 2026</p>
+      <p class="eyebrow">Benutzerhandbuch · Version 0.3.0 · Stand 11. Dezember 2026</p>
       <h1>Anki Flashcard Generator</h1>
       <p class="hero-intro">Erstelle Karteikarten aus deinen Dokumenten. Das Programm liest eine lokale Datei, erzeugt Karten mit einem KI-Modell und speichert ein Anki-Paket.</p>
       <div class="hero-actions">
@@ -917,6 +917,7 @@ cp .env.example .env</code></pre>
               <tr><td><code>timeout</code></td><td>Wartezeit in Sekunden, 1 bis 3600.</td></tr>
               <tr><td><code>pdf_mode</code></td><td><code>local</code>, <code>structured</code> oder <code>native</code>.</td></tr>
               <tr><td><code>image_input</code></td><td><code>true</code> bestätigt, dass das Modell Bilder annimmt. Nur dann darf es im strukturierten Modus Abbildungen beschreiben. Standard: <code>false</code>.</td></tr>
+              <tr><td><code>native_pdf</code></td><td>Nur für <code>pdf_mode: native</code>. Leer: Das Programm entscheidet anhand der OpenAI-Modellliste und der LiteLLM-Fähigkeitentabelle. <code>true</code>: Du bestätigst, dass das Modell PDFs liest (nur OpenAI, Anthropic, Gemini). <code>false</code>: native für dieses Profil verboten.</td></tr>
               <tr><td><code>options</code></td><td>Zusätzliche erlaubte Provider-Einstellungen. Keine Schlüssel oder geheimen Werte eintragen.</td></tr>
             </tbody>
           </table></div>
@@ -980,9 +981,9 @@ cp .env.example .env</code></pre>
         </article>
         <article class="card">
           <h3><code>native</code> – ausdrücklich wählen</h3>
-          <p>Das Programm lädt die vollständige Original-PDF zu OpenAI hoch. Es findet keine lokale Textextraktion statt.</p>
-          <p>Freigegeben sind derzeit die aktuellen OpenAI-Modelle <code>gpt-6.2-astra</code>, <code>gpt-6.2-sol</code>, <code>gpt-6.1-terra</code>, <code>gpt-6.1-sol</code>, <code>gpt-6-astra</code>, <code>gpt-6-sol</code>, <code>gpt-6-luna</code>, <code>gpt-5.6</code> mit <code>-sol</code>, <code>-terra</code> und <code>-luna</code>, <code>gpt-5.5</code>, <code>gpt-5.4</code>, <code>gpt-5.4-mini</code>, <code>gpt-5.4-nano</code>, <code>gpt-4.1</code>, <code>gpt-4.1-mini</code>, <code>gpt-4o</code>, <code>gpt-4o-mini</code> und datierte Snapshots dieser Modelle. Abgeschaltete Modelle wie <code>gpt-5</code> sind nicht freigegeben.</p>
-          <p>Die Datei muss kleiner als 50 MiB sein. Andere Provider und Dateiformate werden abgelehnt.</p>
+          <p>Das Programm schickt die vollständige Original-PDF an den Provider des Modells. Es findet keine lokale Textextraktion statt.</p>
+          <p>Möglich mit OpenAI, Anthropic und Google Gemini. Ob ein Modell PDFs lesen kann, entscheidet das Programm selbst: aus der offiziellen OpenAI-Modellliste oder der Fähigkeitentabelle von LiteLLM. Kennt es ein neues Modell noch nicht, bestätigst du es im Profil mit <code>native_pdf: true</code>.</p>
+          <p>Grenzen: OpenAI kleiner als 50 MiB; Anthropic höchstens 90 MiB und 100 Seiten; Gemini 50 MB und 1.000 Seiten. Andere Provider und Dateiformate werden abgelehnt.</p>
         </article>
       </div>
       <div class="warning">

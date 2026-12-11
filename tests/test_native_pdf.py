@@ -368,7 +368,7 @@ def test_unsupported_model_never_uploads(tmp_path: Path) -> None:
     path = tmp_path / "source.pdf"
     path.write_bytes(b"%PDF")
 
-    with pytest.raises(FlashcardError, match="No verified native PDF adapter"):
+    with pytest.raises(FlashcardError, match="No native PDF adapter for provider .ollama."):
         generate_native_cards(path, AISettings(model="ollama/llama3.2"))
 
 

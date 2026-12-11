@@ -292,31 +292,42 @@ Die integrierte Radeon-Vega-GPU dieses Laptops (`gfx90c`) hilft nicht: ROCm unte
 
 `--pdf-mode native` beziehungsweise `pdf_mode: native` überspringt die lokale PDF-Textextraktion und lädt die **vollständige Originaldatei** ausdrücklich zum konfigurierten Provider hoch. Standard ist weiterhin `local`. Nicht unterstützte Provider oder Modelle werden vor jeder Übertragung abgelehnt; es gibt keinen stillen Fallback auf lokale Extraktion oder ein anderes Modell.
 
-### Geprüfte Fähigkeitenmatrix
+### Welche Modelle nativ lesen dürfen
 
-Stand der Dokumentationsprüfung: **2026-12-11** (OpenAI-Modelle; übrige Quellen 2026-11-17).
+Seit 0.3.0 wird nicht mehr jedes Modell einzeln freigeschaltet. `native_pdf.native_support(model, native_pdf)` entscheidet in dieser Reihenfolge:
 
-| Provider | Freigegebene Modelle und Snapshots | PDF-Fähigkeit | Strukturierte Ausgabe | Grenzen/Status |
-| --- | --- | --- | --- | --- |
-| OpenAI | `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6.1-sol`, `gpt-6-astra`, `gpt-6-sol`, `gpt-6-luna`, `gpt-5.6` (Alias für Sol), `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna`, `gpt-5.5`, `gpt-5.4`, `gpt-5.4-mini`, `gpt-5.4-nano`, `gpt-4.1`, `gpt-4.1-mini`, `gpt-4o`, `gpt-4o-mini`; datierte Snapshots nur für Modelle, deren Seite welche nennt, z. B. `gpt-5.5-2026-04-23` | Responses API `input_file` mit Datei-ID; Text und Seitenbilder für jedes Modell mit Bildeingabe | `responses.parse` mit Pydantic `CardBatch`; jede Modellseite nennt Structured Outputs | Datei kleiner als 50 MiB; Modellkontextfenster zusätzlich beachten. Deprecated mit Abschaltdatum: `gpt-5.4-nano` (1.4.2027), `gpt-4o`, `gpt-4o-mini`, `gpt-4.1`, `gpt-4.1-mini` (14.1.2027). Nicht freigegeben, weil abgeschaltet: `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `gpt-4.1-nano` |
+1. **Anbieter mit Adapter?** Nur `openai`, `anthropic` und `gemini` haben einen geprüften Weg. Andere Anbieter werden abgelehnt.
+2. **Profil sagt `native_pdf: false`?** Dann nie.
+3. **Profil sagt `native_pdf: true`?** Dann ja – du bestätigst, dass das Modell PDFs mit strukturierter Ausgabe liest.
+4. **Offizielle OpenAI-Modellliste** (`OPENAI_MODEL_DOCUMENTATION`, Stand 2026-12-11) nennt das Modell? Dann ja.
+5. **LiteLLM-Fähigkeitstabelle** meldet PDF-Eingabe **und** strukturierte Ausgabe? Dann ja.
+6. Sonst Ablehnung mit dem Hinweis auf `native_pdf: true`.
 
-Keine pauschale Freigabe für andere OpenAI-Modelle oder Audio-/Realtime-Varianten: Diese benötigen eine neue Prüfung und einen eigenen Eintrag. Anthropic, Gemini, Moonshot und Ollama verwenden bis zu ihrer eigenen belegten Implementierung weiterhin `local`.
+Die LiteLLM-Tabelle wird von LiteLLM gepflegt (über 4.000 Modelle). LiteLLM lädt sie beim Import aktuell von GitHub; ohne Netz gilt die mitgelieferte, ältere Kopie. In Tests ist die mitgelieferte Kopie fest eingestellt. Erfundene oder unbekannte Modellnamen ergeben „nein“.
 
-Quellen:
+| Provider | Weg | Grenzen (vor dem Senden geprüft) | Quelle |
+| --- | --- | --- | --- |
+| OpenAI | Files API + Responses API (`input_file`, `responses.parse`), Datei wird danach gelöscht | kleiner als 50 MiB | [File inputs](https://developers.openai.com/api/docs/guides/file-inputs), [Models](https://developers.openai.com/api/docs/models), [Deprecations](https://developers.openai.com/api/docs/deprecations) |
+| Anthropic | LiteLLM, PDF inline als Base64-`document` | höchstens 90 MiB (128 MB je Anfrage inklusive Base64), 100 Seiten (600 nur bei 1M-Kontext; die kleinere Grenze gilt) | [PDF support](https://platform.claude.com/docs/en/build-with-claude/pdf-support), [Structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) |
+| Gemini | LiteLLM, PDF inline als `inline_data` | 50 MB, 1.000 Seiten | [Document understanding](https://ai.google.dev/gemini-api/docs/document-processing) |
+| Mistral, xAI, DeepSeek, Groq, Moonshot, Ollama, OpenRouter | kein nativer Weg | – | Mistral und xAI nur über eigene OCR- beziehungsweise Suchwege |
 
-- [OpenAI File Inputs](https://developers.openai.com/api/docs/guides/file-inputs) – Datei-ID, Text und Seitenbilder für Modelle mit Bildeingabe, 50-MiB-Grenze und Tokenverbrauch
-- [OpenAI Models](https://developers.openai.com/api/docs/models) – je Modell Bildeingabe, Structured Outputs, Endpunkte, Snapshots; [Deprecations](https://developers.openai.com/api/docs/deprecations) – Abschaltdaten
+OpenAI-Modelle mit Abschaltdatum: `gpt-5.4-nano` (1.4.2027), `gpt-4o`, `gpt-4o-mini`, `gpt-4.1`, `gpt-4.1-mini` (14.1.2027). Abgeschaltet und deshalb nicht in der Liste: `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `gpt-4.1-nano`.
+
+Weitere Quellen:
+
 - [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) – `responses.parse` und Pydantic-Schema
-- [OpenAI Python SDK Helpers](https://github.com/openai/openai-python/blob/main/helpers.md) – `output_parsed`
 - [OpenAI Data Controls](https://developers.openai.com/api/docs/guides/your-data) – Dateien bleiben bis zur Löschung gespeichert; Abuse-Monitoring kann separate Aufbewahrung haben
 - [OpenAI Files Delete](https://developers.openai.com/api/reference/resources/files/methods/delete) – Löschung hochgeladener Dateien
-- [LiteLLM PDF Input](https://docs.litellm.ai/docs/completion/document_understanding) – Providerübergreifender Hintergrund; der native Adapter verwendet direkt das offizielle OpenAI-SDK
+- [LiteLLM PDF Input](https://docs.litellm.ai/docs/completion/document_understanding) – generischer `file`-Teil und `supports_pdf_input`
 
 ### Datenschutz und Ablauf
 
 Vor dem Upload prüft der Adapter zusätzlich die Profil-`options`: Sie gehen im nativen Modus an `responses.parse` der OpenAI Responses API, nicht an LiteLLM. Deshalb heißt die Ausgabegrenze dort `max_output_tokens` statt `max_tokens`. Unbekannte oder vom Programm selbst gesetzte Optionen (`model`, `input`, `instructions`, `text_format`, `store`, `timeout`) werden mit einer klaren Meldung abgelehnt, bevor die Datei übertragen wird.
 
 Der Adapter lädt mit `purpose=user_data`, fordert dieselbe validierte `CardBatch`-Struktur an und setzt `store=false` bei der Responses-Anfrage. Anschließend wird die hochgeladene Datei über die Files-API gelöscht – auch nach einem Anfragefehler. Schlägt die Löschung fehl, erscheint eine Warnung mit Datei-ID zur manuellen Bereinigung.
+
+Anthropic und Gemini erhalten die PDF über LiteLLM direkt in der Anfrage (Base64). Beim Anbieter wird dabei keine Datei angelegt, die gelöscht werden müsste. Vorher prüft das Programm Größe und Seitenzahl (nur die Seitenzahl wird gelesen, kein Text). Die Profil-`options` gehen wie im Textweg an LiteLLM, also mit `max_tokens`.
 
 Die Dateiübertragung kann Token- und Uploadkosten verursachen; Text und Seitenbilder erhöhen den Kontextverbrauch. `store=false` und Löschung beseitigen nicht automatisch providerseitige Abuse-Monitoring-Aufbewahrung. Für vertrauliche Dokumente bleibt lokale Extraktion mit einem lokalen Modell vorzuziehen.
 

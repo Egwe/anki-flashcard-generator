@@ -209,6 +209,7 @@ def resolve_generate_settings(
         api_base=api_base.value,
         timeout=timeout.value,
         options=profile.options.copy() if profile else {},
+        native_pdf=_profile_native_pdf(profile, model.value),
     )
     return GenerateSettings(
         input_file=input_file,
@@ -369,6 +370,23 @@ def _picture_ai(config: AppConfig, name: str | None) -> AISettings:
         timeout=profile.timeout,
         options=profile.options.copy(),
     )
+
+
+def _profile_native_pdf(profile: ModelProfile | None, model: str) -> bool | None:
+    """Return the profile's native PDF statement when it applies to the model.
+
+    Args:
+        profile: Selected model profile, or None.
+        model: Effective model identifier of the run.
+
+    Returns:
+        ``profile.native_pdf`` when the run uses the profile's own model;
+        None for no profile or an overridden model, so a statement about one
+        model never carries over to another.
+    """
+    if profile is None or profile.model != model:
+        return None
+    return profile.native_pdf
 
 
 def _resolve_source_text(

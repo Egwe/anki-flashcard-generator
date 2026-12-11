@@ -505,3 +505,24 @@ def test_own_system_prompt_is_resolved_and_reported_without_its_text() -> None:
     diagnostics = configuration_diagnostics(custom, None)
     assert diagnostics["system_prompt"] == "custom"
     assert "Geheimer Stil." not in str(diagnostics)
+
+
+def test_profile_native_pdf_applies_only_to_its_own_model() -> None:
+    """``native_pdf`` of a profile reaches AISettings unless the model is overridden (R-181).
+
+    Returns:
+        None. Assertions inspect the resolved provider settings.
+    """
+    config = AppConfig(
+        default_profile="claude",
+        models={"claude": ModelProfile(model="anthropic/claude-neu", native_pdf=True)},
+    )
+    request = {"input_file": Path("source.pdf"), "output": Path("out.apkg")}
+
+    own = resolve_generate_settings(request, config, None)
+    other = resolve_generate_settings({**request, "model": "anthropic/claude-alt"}, config, None)
+    plain = resolve_generate_settings(request, AppConfig(), None)
+
+    assert own.ai.native_pdf is True
+    assert other.ai.native_pdf is None
+    assert plain.ai.native_pdf is None

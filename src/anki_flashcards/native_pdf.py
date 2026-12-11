@@ -1,5 +1,12 @@
-"""Generate cards from PDFs through verified native provider adapters."""
+"""Generate cards from PDFs through verified native provider adapters.
 
+Whether a model may read a PDF natively is decided once per provider and
+API format (an adapter with tests) and per model from metadata: the
+official OpenAI model list, LiteLLM's maintained capability table, or the
+owner's statement in the model profile (R-121, R-180, R-181).
+"""
+
+import base64
 import inspect
 import re
 import warnings
@@ -8,8 +15,10 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from pydantic import ValidationError
+from pypdf import PdfReader
+from pypdf.errors import PyPdfError
 
-from anki_flashcards.ai import AISettings, base_system_prompt
+from anki_flashcards.ai import AISettings, base_system_prompt, request_card_batch
 from anki_flashcards.errors import FlashcardError
 from anki_flashcards.models import Card, CardBatch, deduplicate_cards
 from anki_flashcards.subdecks import SubdeckAssigner, SubdeckContext
@@ -57,6 +66,58 @@ OPENAI_OPTION_REPLACEMENTS = {
     "max_tokens": "max_output_tokens",
     "max_completion_tokens": "max_output_tokens",
 }
+
+
+@dataclass(frozen=True)
+class NativeLimits:
+    """Known provider limits for one PDF sent inline as base64.
+
+    Attributes:
+        max_bytes: Largest accepted PDF in bytes, below the provider limit
+            after base64 encoding (four bytes per three).
+        max_pages: Largest accepted page count.
+        documentation: Official source of the limits.
+    """
+
+    max_bytes: int
+    max_pages: int
+    documentation: str
+
+
+# Providers read through LiteLLM's generic ``file`` content part (checked
+# 11.12.2026). Anthropic: 128 MB per request including base64, 100 pages when
+# the context window is under 1M tokens (600 above; the smaller value is used).
+# Gemini: 50 MB and 1,000 pages per PDF.
+LITELLM_NATIVE_LIMITS = {
+    "anthropic": NativeLimits(
+        max_bytes=90 * 1024 * 1024,
+        max_pages=100,
+        documentation="https://platform.claude.com/docs/en/build-with-claude/pdf-support",
+    ),
+    "gemini": NativeLimits(
+        max_bytes=50 * 1000 * 1000,
+        max_pages=1_000,
+        documentation="https://ai.google.dev/gemini-api/docs/document-processing",
+    ),
+}
+NATIVE_PROVIDERS = ("openai", *LITELLM_NATIVE_LIMITS)
+
+
+@dataclass(frozen=True)
+class NativeSupport:
+    """Say whether a model may read PDFs natively and why.
+
+    Attributes:
+        allowed: True when native PDF mode may upload the document.
+        basis: Why it is allowed: ``documented`` (official OpenAI model
+            list), ``litellm`` (LiteLLM capability metadata), or ``profile``
+            (``native_pdf: true``); empty when not allowed.
+        reason: User-facing explanation when not allowed; empty otherwise.
+    """
+
+    allowed: bool
+    basis: str = ""
+    reason: str = ""
 
 
 @dataclass(frozen=True)
@@ -130,6 +191,78 @@ def native_openai_model(model: str) -> str | None:
     return None
 
 
+def native_support(model: str, native_pdf: bool | None = None) -> NativeSupport:
+    """Decide whether native PDF mode may send a PDF to this model (R-180).
+
+    Args:
+        model: LiteLLM identifier in provider/model notation; a bare name
+            counts as OpenAI.
+        native_pdf: Owner's statement from the model profile; None decides
+            from metadata, True allows and False forbids (R-181).
+
+    Returns:
+        The decision with its basis or a user-facing reason. Reading LiteLLM
+        metadata imports LiteLLM, which may refresh its capability table
+        from GitHub.
+    """
+    provider = native_provider(model)
+    if provider not in NATIVE_PROVIDERS:
+        return NativeSupport(
+            False,
+            reason=f"No native PDF adapter for provider '{provider}' (model '{model}'). "
+            f"Native PDF works with {', '.join(NATIVE_PROVIDERS)}; "
+            "use pdf_mode=structured or local.",
+        )
+    if native_pdf is False:
+        return NativeSupport(
+            False, reason=f"Native PDF mode is switched off for '{model}' in its profile."
+        )
+    if native_pdf:
+        return NativeSupport(True, basis="profile")
+    if provider == "openai" and native_openai_model(model):
+        return NativeSupport(True, basis="documented")
+    if _litellm_reads_pdf(model):
+        return NativeSupport(True, basis="litellm")
+    return NativeSupport(
+        False,
+        reason=f"Model '{model}' is not confirmed to read PDFs with structured output "
+        "(OpenAI model list, LiteLLM metadata). If it can, set native_pdf: true in its "
+        "profile; otherwise use pdf_mode=structured or local.",
+    )
+
+
+def native_provider(model: str) -> str:
+    """Return the provider part of a model identifier.
+
+    Args:
+        model: LiteLLM identifier such as ``anthropic/claude-sonnet-5``.
+
+    Returns:
+        The provider name; ``openai`` for a bare model name.
+    """
+    provider, separator, _ = model.partition("/")
+    return provider if separator else "openai"
+
+
+def _litellm_reads_pdf(model: str) -> bool:
+    """Ask LiteLLM's capability table for PDF input and structured output.
+
+    Args:
+        model: LiteLLM identifier in provider/model notation.
+
+    Returns:
+        True when LiteLLM lists both PDF input and response schemas for the
+        model; False when either is missing or the lookup fails.
+    """
+    try:
+        from litellm.utils import supports_pdf_input, supports_response_schema
+
+        return bool(supports_pdf_input(model=model) and supports_response_schema(model=model))
+    except Exception:
+        # Unknown models and table errors mean "not confirmed", never a crash.
+        return False
+
+
 def generate_native_cards(
     path: Path,
     settings: AISettings,
@@ -159,12 +292,15 @@ def generate_native_cards(
         subdeck mode every card carries a unified subdeck name.
 
     Raises:
-        FlashcardError: If the input is not a supported PDF, the model lacks a
-            verified adapter, or the provider request/response fails.
+        FlashcardError: If the input is not a supported PDF, ``native_support``
+            refuses the model, or the provider request/response fails.
     """
     if path.suffix.casefold() != ".pdf":
         raise FlashcardError("Native document processing currently supports PDF files only")
-    selected_adapter = adapter or OpenAINativePDFAdapter()
+    support = native_support(settings.model, settings.native_pdf)
+    if not support.allowed:
+        raise FlashcardError(support.reason)
+    selected_adapter = adapter or _adapter_for(settings.model)
     assigner = SubdeckAssigner(subdecks)
     result = selected_adapter.generate(
         path,
@@ -176,6 +312,137 @@ def generate_native_cards(
         system_prompt=system_prompt,
     )
     return deduplicate_cards(assigner.assign(result.cards), limit)
+
+
+def _adapter_for(model: str) -> NativePDFAdapter:
+    """Choose the adapter for an allowed native model.
+
+    Args:
+        model: Model identifier already allowed by ``native_support``.
+
+    Returns:
+        The OpenAI Files/Responses adapter for OpenAI, otherwise the LiteLLM
+        adapter that sends the PDF inline.
+    """
+    if native_provider(model) == "openai":
+        return OpenAINativePDFAdapter()
+    return LiteLLMNativePDFAdapter()
+
+
+def _native_prompt(limit: int, language: str, instructions: str, subdecks: SubdeckAssigner) -> str:
+    """Build the user prompt that accompanies a native PDF.
+
+    Args:
+        limit: Maximum cards; zero requests all useful facts.
+        language: Natural language for card content.
+        instructions: Additional prompt guidance.
+        subdecks: Subdeck strategy supplying the optional context section.
+
+    Returns:
+        Card target, language, instructions, and subdeck context as text.
+    """
+    target = f"at most {limit} cards" if limit else "all useful cards supported by the PDF"
+    return "\n\n".join(
+        part
+        for part in (f"Create {target} in {language}. {instructions}", subdecks.prompt_section())
+        if part
+    )
+
+
+class LiteLLMNativePDFAdapter:
+    """Send a PDF inline through LiteLLM's generic file part (Anthropic, Gemini).
+
+    LiteLLM translates the part into the provider's document format. No file
+    is stored at the provider, so nothing has to be deleted afterwards.
+    """
+
+    def generate(
+        self,
+        path: Path,
+        settings: AISettings,
+        *,
+        limit: int,
+        language: str,
+        instructions: str,
+        subdecks: SubdeckAssigner | None = None,
+        system_prompt: str = "",
+    ) -> NativePDFResult:
+        """Check the PDF against provider limits and request one card batch.
+
+        Args:
+            path: Local PDF to send.
+            settings: Provider model, credentials, endpoint, timeout, options.
+            limit: Maximum cards; zero means no arbitrary numeric cap.
+            language: Natural language for generated cards.
+            instructions: Additional prompt guidance.
+            subdecks: Subdeck strategy supplying rules, context, and schema;
+                None means normal mode without subdecks.
+            system_prompt: Own card system prompt; empty uses the built-in
+                one.
+
+        Returns:
+            Validated cards; ``deleted`` is False because nothing was stored.
+
+        Raises:
+            FlashcardError: If the provider has no limits entry, the PDF is
+                unreadable, too large, or has too many pages, or the request
+                or response fails. No silent local fallback is performed.
+        """
+        provider = native_provider(settings.model)
+        limits = LITELLM_NATIVE_LIMITS.get(provider)
+        if limits is None:
+            raise FlashcardError(f"No inline native PDF adapter for provider '{provider}'")
+        data = _read_limited_pdf(path, limits)
+        assigner = subdecks or SubdeckAssigner(None)
+        file_data = "data:application/pdf;base64," + base64.b64encode(data).decode("ascii")
+        content = [
+            {"type": "file", "file": {"file_data": file_data, "filename": path.name}},
+            {"type": "text", "text": _native_prompt(limit, language, instructions, assigner)},
+        ]
+        batch = request_card_batch(
+            content,
+            settings,
+            assigner,
+            base_prompt=base_system_prompt(system_prompt),
+            source=f"native PDF {path.name}",
+        )
+        return NativePDFResult(cards=batch.cards, deleted=False)
+
+
+def _read_limited_pdf(path: Path, limits: NativeLimits) -> bytes:
+    """Read a PDF after checking size and page count against provider limits.
+
+    Only the page count is read; no text is extracted.
+
+    Args:
+        path: Local PDF file.
+        limits: Limits of the selected provider.
+
+    Returns:
+        The file content.
+
+    Raises:
+        FlashcardError: If the file cannot be read or parsed, or exceeds the
+            size or page limit.
+    """
+    try:
+        size = path.stat().st_size
+        if size > limits.max_bytes:
+            raise FlashcardError(
+                f"Native PDF is {size / 1_000_000:.1f} MB; this provider accepts at most "
+                f"{limits.max_bytes / 1_000_000:.0f} MB ({limits.documentation})"
+            )
+        pages = len(PdfReader(path).pages)
+        data = path.read_bytes()
+    except (OSError, PyPdfError) as error:
+        raise FlashcardError(f"Could not read native PDF {path}: {error}") from error
+    if pages > limits.max_pages:
+        raise FlashcardError(
+            f"Native PDF has {pages} pages; this provider accepts at most "
+            f"{limits.max_pages} ({limits.documentation}). Split the PDF or use "
+            "pdf_mode=structured."
+        )
+    return data
 
 
 class OpenAINativePDFAdapter:
@@ -209,15 +476,11 @@ class OpenAINativePDFAdapter:
             Validated cards and whether uploaded-file deletion succeeded.
 
         Raises:
-            FlashcardError: If the file, model, upload, response, or schema is
-                unsupported or invalid. No silent local fallback is performed.
+            FlashcardError: If the file, upload, response, or schema is
+                unsupported or invalid; the model was checked by
+                ``generate_native_cards``. No silent local fallback is performed.
         """
-        model = native_openai_model(settings.model)
-        if model is None:
-            raise FlashcardError(
-                f"No verified native PDF adapter for model '{settings.model}'. "
-                "Use a documented OpenAI vision model or pdf_mode=local."
-            )
+        model = settings.model.removeprefix("openai/")
         _validate_openai_pdf(path)
         client = _openai_client(settings)
         _validate_openai_options(client, settings.options)
@@ -391,7 +654,7 @@ def _request_openai_batch(
     Args:
         client: Initialized official OpenAI client.
         file_id: Uploaded PDF identifier.
-        model: Verified bare OpenAI model identifier.
+        model: Bare OpenAI model identifier allowed by ``native_support``.
         settings: Provider timeout and safe custom options.
         limit: Maximum cards; zero requests all useful facts.
         language: Natural language for card content.
@@ -405,12 +668,7 @@ def _request_openai_batch(
     Raises:
         FlashcardError: If the response is missing, refused, or invalid.
     """
-    target = f"at most {limit} cards" if limit else "all useful cards supported by the PDF"
-    prompt = "\n\n".join(
-        part
-        for part in (f"Create {target} in {language}. {instructions}", subdecks.prompt_section())
-        if part
-    )
+    prompt = _native_prompt(limit, language, instructions, subdecks)
     try:
         response = client.responses.parse(
             model=model,
