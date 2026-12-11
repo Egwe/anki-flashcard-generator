@@ -15,15 +15,40 @@ from anki_flashcards.models import Card, CardBatch, deduplicate_cards
 from anki_flashcards.subdecks import SubdeckAssigner, SubdeckContext
 
 OPENAI_FILE_SIZE_LIMIT = 50 * 1024 * 1024
+# OpenAI models whose official model page lists image input, structured outputs,
+# and the Responses API (checked 11.12.2026). OpenAI sends PDFs as text plus page
+# images to every model that accepts images. Shut-down models are left out:
+# gpt-5, gpt-5-mini, gpt-5-nano (11.12.2026) and gpt-4.1-nano (23.10.2026).
 OPENAI_MODEL_DOCUMENTATION = {
+    "gpt-6.2-astra": "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+    "gpt-6.2-sol": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+    "gpt-6.1-terra": "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+    "gpt-6.1-sol": "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
+    "gpt-6-astra": "https://developers.openai.com/api/docs/models/gpt-6-astra",
+    "gpt-6-sol": "https://developers.openai.com/api/docs/models/gpt-6-sol",
+    "gpt-6-luna": "https://developers.openai.com/api/docs/models/gpt-6-luna",
+    "gpt-5.6": "https://developers.openai.com/api/docs/models/gpt-5.6-sol",
+    "gpt-5.6-sol": "https://developers.openai.com/api/docs/models/gpt-5.6-sol",
+    "gpt-5.6-terra": "https://developers.openai.com/api/docs/models/gpt-5.6-terra",
+    "gpt-5.6-luna": "https://developers.openai.com/api/docs/models/gpt-5.6-luna",
+    "gpt-5.5": "https://developers.openai.com/api/docs/models/gpt-5.5",
+    "gpt-5.4": "https://developers.openai.com/api/docs/models/gpt-5.4",
+    "gpt-5.4-mini": "https://developers.openai.com/api/docs/models/gpt-5.4-mini",
+    "gpt-5.4-nano": "https://developers.openai.com/api/docs/models/gpt-5.4-nano",
+    "gpt-4.1": "https://developers.openai.com/api/docs/models/gpt-4.1",
+    "gpt-4.1-mini": "https://developers.openai.com/api/docs/models/gpt-4.1-mini",
     "gpt-4o": "https://developers.openai.com/api/docs/models/gpt-4o",
     "gpt-4o-mini": "https://developers.openai.com/api/docs/models/gpt-4o-mini",
-    "gpt-4.1": "https://developers.openai.com/api/docs/models/gpt-4.1",
 }
 NATIVE_OPENAI_SNAPSHOT_PREFIXES = {
+    "gpt-5.5-": "gpt-5.5",
+    "gpt-5.4-": "gpt-5.4",
+    "gpt-5.4-mini-": "gpt-5.4-mini",
+    "gpt-5.4-nano-": "gpt-5.4-nano",
+    "gpt-4.1-": "gpt-4.1",
+    "gpt-4.1-mini-": "gpt-4.1-mini",
     "gpt-4o-": "gpt-4o",
     "gpt-4o-mini-": "gpt-4o-mini",
-    "gpt-4.1-": "gpt-4.1",
 }
 OPENAI_MANAGED_OPTIONS = frozenset(
     {"model", "instructions", "input", "text_format", "store", "timeout"}
