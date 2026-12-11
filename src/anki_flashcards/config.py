@@ -64,6 +64,9 @@ class GenerationConfig(StrictModel):
         limit: Maximum generated cards; zero enables unlimited mode.
         language: Natural language requested from the model.
         instructions: Additional prompt guidance.
+        system_prompt: Own card system prompt replacing the built-in one;
+            empty keeps the built-in prompt with its LaTeX formula rules
+            (R-178, R-179). Figure, gap, and subdeck rules are still added.
         chunk_size: Source characters per local-text model request.
         timeout: Optional generation timeout overriding the profile timeout.
         json_output: Optional card JSON destination path.
@@ -78,6 +81,7 @@ class GenerationConfig(StrictModel):
     limit: int = Field(default=DEFAULT_LIMIT, ge=0)
     language: str = Field(default=DEFAULT_LANGUAGE, min_length=1)
     instructions: str = ""
+    system_prompt: str = Field(default="", max_length=20_000)
     chunk_size: int = Field(default=DEFAULT_CHUNK_SIZE, ge=1_000, le=100_000)
     timeout: int | None = Field(default=None, ge=1, le=3_600)
     json_output: Path | None = None

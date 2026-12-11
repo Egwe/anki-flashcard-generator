@@ -485,3 +485,23 @@ def test_formula_batch_size_must_be_positive(tmp_path: Path) -> None:
 
     with pytest.raises(FlashcardError, match="formula_batch_size"):
         load_config(config_path)
+
+
+def test_own_system_prompt_is_resolved_and_reported_without_its_text() -> None:
+    """An own system prompt from YAML reaches the settings; diagnostics only name it (R-179).
+
+    Returns:
+        None. Assertions inspect the effective value, origin, and diagnostics.
+    """
+    request = {"input_file": Path("source.txt"), "output": Path("out.apkg")}
+    own = AppConfig(generation=GenerationConfig(system_prompt="Geheimer Stil."))
+
+    built_in = resolve_generate_settings(request, AppConfig(), None)
+    custom = resolve_generate_settings(request, own, None)
+
+    assert built_in.system_prompt == "" and built_in.origins["system_prompt"] == "built-in"
+    assert custom.system_prompt == "Geheimer Stil."
+    assert custom.origins["system_prompt"] == "config"
+    diagnostics = configuration_diagnostics(custom, None)
+    assert diagnostics["system_prompt"] == "custom"
+    assert "Geheimer Stil." not in str(diagnostics)

@@ -466,3 +466,37 @@ def test_prepare_models_reports_downloads(tmp_path: Path, monkeypatch) -> None:
 
     assert root == tmp_path / "models"
     assert events == [Notice("Docling formulas=False"), Notice("Bildmodell")]
+
+
+def test_produce_cards_passes_own_system_prompt(tmp_path: Path, monkeypatch) -> None:
+    """Verify the configured system prompt reaches card generation (R-179).
+
+    Args:
+        tmp_path: Pytest-provided isolated directory.
+        monkeypatch: Pytest fixture replacing the AI client.
+
+    Returns:
+        None. Assertions inspect the forwarded keyword argument.
+    """
+    received: list[object] = []
+
+    def fake_generate(document: SourceDocument, settings: object, **kwargs: object) -> list[Card]:
+        """Record the system prompt and return the test cards.
+
+        Args:
+            document: Source document.
+            settings: Provider settings.
+            **kwargs: Generation options including ``system_prompt``.
+
+        Returns:
+            The two test cards.
+        """
+        received.append(kwargs["system_prompt"])
+        return list(CARDS)
+
+    monkeypatch.setattr("anki_flashcards.pipeline.generate_cards", fake_generate)
+    settings = replace(_settings(tmp_path), system_prompt="Eigener Stil.")
+
+    produce_cards(settings, None)
+
+    assert received == ["Eigener Stil."]

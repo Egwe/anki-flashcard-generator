@@ -85,6 +85,7 @@ def test_missing_explicit_file_is_an_error(tmp_path: Path) -> None:
         ({"schema_version": 2}, "schema_version"),
         ({"unknown": True}, "unknown"),
         ({"generation": {"limit": -1}}, "limit"),
+        ({"generation": {"system_prompt": "x" * 20_001}}, "system_prompt"),
         ({"default_profile": "missing"}, "Unknown model profile"),
         (
             {

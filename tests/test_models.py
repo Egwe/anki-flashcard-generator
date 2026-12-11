@@ -142,3 +142,38 @@ def test_subdeck_batch_joins_multi_word_tags() -> None:
     )
 
     assert batch.cards[0].tags == ["zwei_Worte"]
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("\\(\x0crac{a}{b}\\)", "\\(\\frac{a}{b}\\)"),
+        ("\\(\theta + \x08eta\\)", "\\(\\theta + \\beta\\)"),
+        ("\\(a \neq b\\) und \\[\rho\\]", "\\(a \\neq b\\) und \\[\\rho\\]"),
+        ("Zeile\tTab \\(x\\)", "Zeile\tTab \\(x\\)"),
+        ("\\[\nx = 1\n\\]", "\\[\nx = 1\n\\]"),
+        ("\\(\\sqrt{2}\\)", "\\(\\sqrt{2}\\)"),
+    ],
+)
+def test_card_repairs_latex_commands_mangled_by_json_escapes(raw: str, expected: str) -> None:
+    """Control characters from single JSON backslashes become LaTeX commands again.
+
+    Only math segments are touched; a newline before an ordinary variable and
+    text outside the delimiters stay unchanged (R-178).
+
+    Args:
+        raw: Answer text as parsed from a model's JSON.
+        expected: Repaired answer text.
+    """
+    assert Card(front="Formel?", back=raw).back == expected
+
+
+def test_card_batch_keeps_correctly_escaped_latex_from_json() -> None:
+    """Doubled backslashes in JSON arrive as one LaTeX backslash each."""
+    payload = (
+        '{"cards": [{"front": "Was ist \\\\(\\\\frac{1}{2}\\\\)?", "back": "\\\\(0{,}5\\\\)"}]}'
+    )
+
+    card = CardBatch.model_validate_json(payload).cards[0]
+
+    assert (card.front, card.back) == ("Was ist \\(\\frac{1}{2}\\)?", "\\(0{,}5\\)")
