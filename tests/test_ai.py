@@ -266,3 +266,46 @@ def test_figure_rules_are_added_only_for_marked_text(monkeypatch: pytest.MonkeyP
     assert FIGURE_RULES in prompts[0]
     assert FIGURE_RULES not in prompts[1]
     assert FIGURE_RULES in system_prompt_for("x [nicht lesbar: Formel S. 2] y")
+
+
+def test_custom_system_prompt_replaces_the_built_in_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An own system prompt replaces the default; figure rules are still added (R-179).
+
+    Args:
+        monkeypatch: Pytest fixture used to replace the external AI client.
+    """
+    from anki_flashcards.ai import FIGURE_RULES, SYSTEM_PROMPT
+
+    prompts: list[str] = []
+
+    def fake_completion(**kwargs: Any) -> SimpleNamespace:
+        """Record the system prompt and return one card.
+
+        Args:
+            **kwargs: LiteLLM options supplied by the application.
+
+        Returns:
+            A valid response with one card.
+        """
+        prompts.append(kwargs["messages"][0]["content"])
+        return response({"cards": [{"front": "F?", "back": "A."}]})
+
+    monkeypatch.setattr("anki_flashcards.ai._completion", fake_completion)
+    marked = SourceDocument(path=Path("vl.pdf"), text="[Abbildung S. 1 – Beschreibung: X.]")
+
+    generate_cards(document(), AISettings(model="ollama/test"), limit=1, system_prompt="Eigen.")
+    generate_cards(marked, AISettings(model="ollama/test"), limit=1, system_prompt="Eigen.")
+    generate_cards(document(), AISettings(model="ollama/test"), limit=1, system_prompt="  ")
+
+    assert prompts[0] == "Eigen.\n"
+    assert prompts[1] == "Eigen.\n" + FIGURE_RULES
+    assert prompts[2] == SYSTEM_PROMPT
+
+
+def test_default_system_prompt_asks_for_anki_latex() -> None:
+    """The built-in prompt requests MathJax delimiters and doubled JSON backslashes (R-178)."""
+    from anki_flashcards.ai import SYSTEM_PROMPT
+
+    assert "\\( ... \\)" in SYSTEM_PROMPT and "\\[ ... \\]" in SYSTEM_PROMPT
+    assert "Never use $ ... $" in SYSTEM_PROMPT
+    assert '"\\\\(\\\\frac{a}{b}\\\\)"' in SYSTEM_PROMPT

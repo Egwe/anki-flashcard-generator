@@ -91,6 +91,8 @@ class GenerateSettings:
         limit: Maximum cards; zero means unlimited.
         language: Requested card language.
         instructions: Additional prompt instructions.
+        system_prompt: Own card system prompt from the YAML; empty means
+            the built-in prompt.
         chunk_size: Maximum source characters per local-text request.
         ai: Provider model, credentials, endpoint, timeout, and options.
         pdf_mode: Effective local, structured, or native PDF processing mode.
@@ -115,6 +117,7 @@ class GenerateSettings:
     profile_name: str | None
     conversion: ConversionSettings
     origins: dict[str, str] = field(default_factory=dict)
+    system_prompt: str = ""
 
 
 @dataclass(frozen=True)
@@ -223,6 +226,7 @@ def resolve_generate_settings(
         profile_name=profile_name,
         conversion=conversion,
         origins=origins,
+        system_prompt=config.generation.system_prompt,
     )
 
 
@@ -711,6 +715,11 @@ def _generate_origins(
         "instructions": _source_for_option(
             cli, "instructions", config_path is not None
         ).source.value,
+        "system_prompt": (
+            ValueSource.CONFIG.value
+            if config.generation.system_prompt
+            else ValueSource.BUILT_IN.value
+        ),
         "chunk_size": _source_for_option(cli, "chunk_size", config_path is not None).source.value,
         "pdf_mode": _pdf_mode_origin(cli, config, profile_name).source.value,
         "subdecks": _source_for_option(cli, "subdecks", config_path is not None).source.value,
@@ -749,6 +758,7 @@ def configuration_diagnostics(
         "limit": settings.limit,
         "language": settings.language,
         "instructions": settings.instructions,
+        "system_prompt": "custom" if settings.system_prompt else "built-in",
         "chunk_size": settings.chunk_size,
         "pdf_mode": settings.pdf_mode.value,
         "subdecks": settings.subdecks,

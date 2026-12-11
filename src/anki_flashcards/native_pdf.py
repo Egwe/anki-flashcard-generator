@@ -9,7 +9,7 @@ from typing import Any, Protocol
 
 from pydantic import ValidationError
 
-from anki_flashcards.ai import SYSTEM_PROMPT, AISettings
+from anki_flashcards.ai import AISettings, base_system_prompt
 from anki_flashcards.errors import FlashcardError
 from anki_flashcards.models import Card, CardBatch, deduplicate_cards
 from anki_flashcards.subdecks import SubdeckAssigner, SubdeckContext
@@ -60,6 +60,7 @@ class NativePDFAdapter(Protocol):
         language: str,
         instructions: str,
         subdecks: SubdeckAssigner | None = None,
+        system_prompt: str = "",
     ) -> NativePDFResult:
         """Upload one PDF and return validated cards from a native provider.
 
@@ -71,6 +72,8 @@ class NativePDFAdapter(Protocol):
             instructions: Additional user guidance.
             subdecks: Subdeck strategy supplying rules, context, and schema;
                 None means normal mode without subdecks.
+            system_prompt: Own card system prompt; empty uses the built-in
+                one.
 
         Returns:
             Validated cards and upload-deletion status.
@@ -111,6 +114,7 @@ def generate_native_cards(
     instructions: str = "",
     adapter: NativePDFAdapter | None = None,
     subdecks: SubdeckContext | None = None,
+    system_prompt: str = "",
 ) -> list[Card]:
     """Generate cards with a verified native adapter without local extraction.
 
@@ -123,6 +127,7 @@ def generate_native_cards(
         adapter: Optional test adapter; production uses OpenAINativePDFAdapter.
         subdecks: Optional parent deck and known subdecks; enables the same
             subdeck mode as local generation.
+        system_prompt: Own card system prompt; empty uses the built-in one.
 
     Returns:
         Validated unique cards, subject to the requested positive limit. In
@@ -143,6 +148,7 @@ def generate_native_cards(
         language=language,
         instructions=instructions,
         subdecks=assigner,
+        system_prompt=system_prompt,
     )
     return deduplicate_cards(assigner.assign(result.cards), limit)
 
@@ -159,6 +165,7 @@ class OpenAINativePDFAdapter:
         language: str,
         instructions: str,
         subdecks: SubdeckAssigner | None = None,
+        system_prompt: str = "",
     ) -> NativePDFResult:
         """Upload a PDF, request a card batch, and delete the uploaded file.
 
@@ -170,6 +177,8 @@ class OpenAINativePDFAdapter:
             instructions: Additional prompt guidance.
             subdecks: Subdeck strategy supplying rules, context, and schema;
                 None means normal mode without subdecks.
+            system_prompt: Own card system prompt; empty uses the built-in
+                one.
 
         Returns:
             Validated cards and whether uploaded-file deletion succeeded.
@@ -198,6 +207,7 @@ class OpenAINativePDFAdapter:
                 language=language,
                 instructions=instructions,
                 subdecks=subdecks or SubdeckAssigner(None),
+                system_prompt=system_prompt,
             )
         finally:
             deleted = _delete_uploaded_file(client, uploaded_id)
@@ -349,6 +359,7 @@ def _request_openai_batch(
     language: str,
     instructions: str,
     subdecks: SubdeckAssigner,
+    system_prompt: str = "",
 ) -> CardBatch:
     """Request and validate structured cards for an uploaded PDF.
 
@@ -361,6 +372,7 @@ def _request_openai_batch(
         language: Natural language for card content.
         instructions: Additional prompt guidance.
         subdecks: Subdeck strategy supplying rules, context, and schema.
+        system_prompt: Own card system prompt; empty uses the built-in one.
 
     Returns:
         Validated card batch parsed by the official SDK.
@@ -377,7 +389,7 @@ def _request_openai_batch(
     try:
         response = client.responses.parse(
             model=model,
-            instructions=subdecks.system_prompt(SYSTEM_PROMPT),
+            instructions=subdecks.system_prompt(base_system_prompt(system_prompt)),
             input=[
                 {
                     "role": "user",

@@ -12,10 +12,15 @@ from anki_flashcards.errors import FlashcardError
 from anki_flashcards.models import Card, CardBatch, deduplicate_cards
 from anki_flashcards.subdecks import SubdeckAssigner, SubdeckContext
 
-SYSTEM_PROMPT = """You create high-quality Anki flashcards from a source document.
+SYSTEM_PROMPT = r"""You create high-quality Anki flashcards from a source document.
 Return only valid JSON matching {"cards": [{"front": "...", "back": "...", "tags": []}]}.
 Each card must test one self-contained, meaningful fact from the source. Do not invent facts.
 Use plain text, concise answers, unambiguous questions, and tags without whitespace.
+Write every mathematical expression (formulas, equations, variables with indices or exponents,
+fractions, roots, Greek letters, vectors, units inside formulas) as LaTeX for Anki's MathJax:
+inline as \( ... \) and standalone equations as \[ ... \]. Never use $ ... $, $$ ... $$,
+Markdown, or HTML. Keep ordinary words outside the delimiters, e.g. "\(U = R \cdot I\)".
+In the JSON, every LaTeX backslash is written doubled, e.g. "\\(\\frac{a}{b}\\)".
 Do not create meta questions about the document or duplicate the same fact with different wording.
 If the source does not contain enough material, return fewer cards rather than weak cards.
 """
@@ -59,6 +64,7 @@ def generate_cards(
     chunk_size: int = 24_000,
     progress: Callable[[int, int, int], None] | None = None,
     subdecks: SubdeckContext | None = None,
+    system_prompt: str = "",
 ) -> list[Card]:
     """Generate, validate, deduplicate, and limit cards for a source document.
 
@@ -74,6 +80,8 @@ def generate_cards(
         subdecks: Optional parent deck and known subdecks; enables subdeck
             mode in which every card is assigned to one chapter subdeck and
             new subdecks are passed on to later chunks.
+        system_prompt: Own card system prompt replacing ``SYSTEM_PROMPT``;
+            empty uses the built-in prompt (R-179).
 
     Returns:
         Validated unique cards in source-chunk order. In subdeck mode every
@@ -92,7 +100,7 @@ def generate_cards(
 
     chunks = chunk_text(document.text, max_chars=chunk_size)
     assigner = SubdeckAssigner(subdecks)
-    base_prompt = system_prompt_for(document.text)
+    base_prompt = system_prompt_for(document.text, system_prompt)
     cards: list[Card] = []
     for index, chunk in enumerate(chunks):
         prompt = _build_prompt(
@@ -111,19 +119,36 @@ def generate_cards(
     return cards
 
 
-def system_prompt_for(text: str) -> str:
+def system_prompt_for(text: str, base: str = "") -> str:
     """Choose the card system prompt for a document text.
 
     Args:
         text: Complete document text sent in chunks.
+        base: Own system prompt; empty uses the built-in ``SYSTEM_PROMPT``.
 
     Returns:
-        The shared prompt, extended by figure and gap rules when the text
+        The base prompt, extended by figure and gap rules when the text
         contains markers from the structured PDF conversion.
     """
+    prompt = base_system_prompt(base)
     if any(marker in text for marker in GAP_MARKERS):
-        return SYSTEM_PROMPT + FIGURE_RULES
-    return SYSTEM_PROMPT
+        return prompt + FIGURE_RULES
+    return prompt
+
+
+def base_system_prompt(custom: str) -> str:
+    """Return the card system prompt before figure and subdeck rules.
+
+    Args:
+        custom: Own prompt from ``generation.system_prompt``; blank means
+            none.
+
+    Returns:
+        ``custom`` with a trailing newline, or the built-in ``SYSTEM_PROMPT``.
+    """
+    if not custom.strip():
+        return SYSTEM_PROMPT
+    return custom.rstrip() + "\n"
 
 
 def _allocation(limit: int, produced: int, remaining: int) -> int | None:

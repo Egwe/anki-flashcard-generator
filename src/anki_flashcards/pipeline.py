@@ -472,6 +472,7 @@ def _native_cards(
         language=settings.language,
         instructions=settings.instructions,
         subdecks=subdeck_context,
+        system_prompt=settings.system_prompt,
     )
     return CardRun(cards)
 
@@ -601,6 +602,7 @@ def _document_cards(
             chunk_size=settings.chunk_size,
             progress=update,
             subdecks=subdeck_context,
+            system_prompt=settings.system_prompt,
         )
 
 

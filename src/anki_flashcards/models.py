@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -11,10 +12,25 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from anki_flashcards.errors import FlashcardError
 
 SUBDECK_MAX_LENGTH = 100
+MATH_SEGMENT = re.compile(r"\\\(.*?\\\)|\\\[.*?\\\]", re.DOTALL)
+# A LaTeX command whose backslash a model left single in JSON arrives as a JSON
+# escape: "\frac" as form feed + "rac", "\theta" as tab + "heta". Inside math
+# these characters are never intended; a newline only before known commands.
+MANGLED_COMMAND = re.compile(
+    r"[\t\r\f\x08](?=[A-Za-z])"
+    r"|\n(?=(?:abla|eq|eg|u|ot|exists|leq|geq|mid|subseteq|supseteq|cong|sim|parallel"
+    r"|rightarrow|leftarrow|leftrightarrow|Rightarrow|Leftarrow|Leftrightarrow|ewline)"
+    r"(?![A-Za-z]))"
+)
+ESCAPE_LETTERS = {"\t": "t", "\r": "r", "\f": "f", "\x08": "b", "\n": "n"}
 
 
 class Card(BaseModel):
-    """Represent one plain-text question-answer flashcard.
+    r"""Represent one plain-text question-answer flashcard.
+
+    Formulas are LaTeX between ``\( \)`` or ``\[ \]`` for Anki's
+    MathJax (R-178); LaTeX commands mangled into JSON control characters are
+    repaired inside these delimiters.
 
     Attributes:
         front: Self-contained question shown on the front of the card.
@@ -30,6 +46,22 @@ class Card(BaseModel):
     back: str = Field(min_length=1, max_length=20_000)
     tags: list[str] = Field(default_factory=list, max_length=20)
     subdeck: str | None = Field(default=None, max_length=SUBDECK_MAX_LENGTH)
+
+    @field_validator("front", "back")
+    @classmethod
+    def repair_latex(cls, text: str) -> str:
+        r"""Restore LaTeX commands that a JSON escape turned into control characters.
+
+        Args:
+            text: Question or answer text after whitespace stripping.
+
+        Returns:
+            The text with, inside ``\( \)`` and ``\[ \]`` only, form feed,
+            backspace, tab, and carriage return before a letter, and a newline
+            before a known command name, replaced by a backslash and their
+            escape letter, e.g. form feed + ``rac`` becomes ``\frac``.
+        """
+        return MATH_SEGMENT.sub(_repair_segment, text)
 
     @field_validator("tags")
     @classmethod
@@ -243,3 +275,28 @@ def deduplicate_cards(cards: list[Card], limit: int = 0) -> list[Card]:
         if limit > 0 and len(unique) == limit:
             break
     return unique
+
+
+def _repair_segment(match: re.Match[str]) -> str:
+    r"""Repair mangled LaTeX commands in one math segment.
+
+    Args:
+        match: A ``\( ... \)`` or ``\[ ... \]`` segment found in card text.
+
+    Returns:
+        The segment with each mangled control character replaced by a
+        backslash and its JSON escape letter.
+    """
+    return MANGLED_COMMAND.sub(_restore_command, match.group())
+
+
+def _restore_command(match: re.Match[str]) -> str:
+    r"""Turn one control character back into the LaTeX backslash it came from.
+
+    Args:
+        match: A single control character from ``ESCAPE_LETTERS``.
+
+    Returns:
+        A backslash followed by the character's JSON escape letter, e.g. ``\f``.
+    """
+    return "\\" + ESCAPE_LETTERS[match.group()]

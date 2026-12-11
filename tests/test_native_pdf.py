@@ -626,3 +626,27 @@ def test_native_subdeck_mode_uses_rules_context_and_schema(tmp_path: Path, monke
     assert "Was ist Strom?" in prompt
     assert [card.subdeck for card in cards] == ["Grundlagen"]
     assert client.deleted == ["file-test-123"]
+
+
+def test_native_request_uses_own_system_prompt(tmp_path: Path, monkeypatch) -> None:
+    """An own system prompt replaces the default in the native instructions (R-179).
+
+    Args:
+        tmp_path: Pytest-provided isolated directory.
+        monkeypatch: Pytest fixture replacing the SDK client factory.
+
+    Returns:
+        None. Assertions inspect the instructions of both requests.
+    """
+    from anki_flashcards.ai import SYSTEM_PROMPT
+
+    batch = CardBatch.model_validate({"cards": [{"front": "Frage?", "back": "Antwort"}]})
+    client = FakeOpenAIClient(response=SimpleNamespace(output_parsed=batch))
+    monkeypatch.setattr("anki_flashcards.native_pdf._openai_client", lambda settings: client)
+    settings = AISettings(model="openai/gpt-4o", api_key="test")
+
+    generate_native_cards(_native_pdf(tmp_path), settings, system_prompt="Eigener Stil.")
+    generate_native_cards(_native_pdf(tmp_path), settings)
+
+    assert client.requests[0]["instructions"] == "Eigener Stil.\n"
+    assert client.requests[1]["instructions"] == SYSTEM_PROMPT

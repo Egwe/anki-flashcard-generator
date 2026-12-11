@@ -46,6 +46,11 @@ generation:
   limit: 50                  # >=0; 0 = ohne Zahlenlimit, mit Bedacht nutzen
   language: Deutsch          # Sprache der Fragen und Antworten
   instructions: "Bevorzuge kurze, eindeutige Verständnisfragen."
+  # Eigener Systemprompt; leer = eingebauter Prompt (Formeln als Anki-LaTeX
+  # \( \) und \[ \]). Ersetzt den eingebauten Prompt vollständig, max. 20000
+  # Zeichen. Regeln fuer Abbildungen und Unterdecks haengt das Programm an.
+  # system_prompt: |
+  #   You create high-quality Anki flashcards ...
   chunk_size: 24000          # lokale Extraktion: 1000..100000 Zeichen/Anfrage
   timeout: 180               # optional; ersetzt timeout des Profils, 1..3600 s
   json_output: null          # optionaler Pfad fuer pruefbares Karten-JSON
