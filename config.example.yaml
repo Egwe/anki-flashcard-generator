@@ -21,6 +21,10 @@
 #   image_input: true = Modell nimmt Bilder an und darf im strukturierten Modus
 #                Abbildungen beschreiben (Bildmodell-Backend "profile").
 #                Standard false; wird nie anhand des Modellnamens vermutet.
+#   native_pdf:  Nur fuer pdf_mode native. Leer = automatisch: OpenAI-Modellliste
+#                und LiteLLM-Faehigkeitstabelle entscheiden. true = du bestaetigst,
+#                dass das Modell PDFs mit strukturierter Ausgabe liest (nur
+#                openai, anthropic, gemini). false = native fuer dieses Profil aus.
 #   options:     Provider-/modellabhaengige Parameter. Siehe Kommentare unten.
 #                temperature/top_p steuern Variation; max_tokens/max_predict
 #                begrenzen Ausgabe. response_format wird vom Programm gesetzt.
@@ -167,6 +171,7 @@ models:
   # Optionen: temperature, top_p, max_tokens, stop_sequences, top_k,
   # reasoning_effort (nur unterstuetzte Modelle).
   # max_tokens ist erforderlich; LiteLLM nutzt sonst 4096 als Standard.
+  # pdf_mode: native schickt die PDF inline (bis 100 Seiten, ca. 90 MiB).
   anthropic-default:
     model: anthropic/claude-sonnet-4-5
     api_base: https://api.anthropic.com
@@ -185,6 +190,7 @@ models:
   # Benoetigt GEMINI_API_KEY in .env.
   # Optionen: temperature, top_p, max_tokens, max_completion_tokens,
   # stop, reasoning_effort (Kosten; "none" nur wenn Modell es erlaubt).
+  # pdf_mode: native schickt die PDF inline (bis 1.000 Seiten, 50 MB).
   gemini-default:
     model: gemini/gemini-2.5-flash
     api_base: https://generativelanguage.googleapis.com

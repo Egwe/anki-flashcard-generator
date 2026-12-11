@@ -525,3 +525,16 @@ Kompatible Erweiterung; Schnittstellen unverändert. Tag `v0.2.3`.
 | Native PDF für aktuelle OpenAI-Modelle (R-121) | `native_pdf.native_openai_model` gibt nun auch `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6.1-sol`, `gpt-6-astra`, `gpt-6-sol`, `gpt-6-luna`, die `gpt-5.6`-Familie, `gpt-5.5`, `gpt-5.4` (auch `-mini`, `-nano`) und `gpt-4.1-mini` frei. Abgeschaltete Modelle (`gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `gpt-4.1-nano`) bleiben abgelehnt. Andere Provider haben weiterhin keinen nativen Adapter. |
 
 Prüfstand: 204 Tests grün, `ruff check` und `ruff format --check` ohne Befund.
+
+## 16. Änderungen in 0.3.0 (11.12.2026)
+
+Kompatible Erweiterung (neue Felder mit Standardwerten). Tag `v0.3.0`.
+
+| Änderung | Wirkung für Anki Studio |
+|---|---|
+| `native_pdf.native_support(model, native_pdf) -> NativeSupport` (R-180) | Liefert `allowed`, `basis` (`documented`, `litellm`, `profile`) und `reason`. Eignet sich, um in der Oberfläche vor dem Start zu zeigen, ob `native` für ein Profil geht. Importiert für unbekannte OpenAI-, Anthropic- und Gemini-Modelle LiteLLM. |
+| `ModelProfile.native_pdf` und `AISettings.native_pdf` (R-181) | Neues Profilfeld `null`/`true`/`false`; der Profil-Editor kann es anbieten. Gilt nur für das Modell des Profils. |
+| Anthropic und Gemini nativ (R-182) | `pdf_mode: native` funktioniert nun auch mit `anthropic/…` und `gemini/…`, wenn LiteLLM die Fähigkeit kennt oder das Profil sie bestätigt. Die PDF geht inline in der Anfrage mit; Profil-`options` gelten wie im Textweg. Die Übertragungsbestätigung (AS-003) bleibt nötig. |
+| `ai.request_card_batch(content, settings, assigner, *, base_prompt, source)` | Gemeinsamer LiteLLM-Aufruf für Text- und PDF-Weg; Fehlertexte nennen `source`. |
+
+Prüfstand: 223 Tests grün, `ruff check` und `ruff format --check` ohne Befund.
